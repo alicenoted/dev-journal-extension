@@ -87,10 +87,10 @@
     <h2>GitHub 同步</h2>
     <p class="hint">心得與頁面檢查會自動 commit 到這個 repo。沒網路或還沒設定時先存在瀏覽器，之後自動補傳。</p>
     <div class="grid2">
-      <label>帳號（owner）<input id="s-owner" placeholder="alicenoted"></label>
-      <label>Repo 名稱<input id="s-repo" placeholder="dev-journal"></label>
+      <label>帳號（owner）<input id="s-owner" placeholder="例如 alicenoted"></label>
+      <label>Repo 名稱<input id="s-repo" placeholder="例如 dev-journal"></label>
       <label>分支<input id="s-branch" placeholder="main"></label>
-      <label>Token<input id="s-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+      <label>Token<input id="s-token" type="password" placeholder="貼上 github_pat_ 開頭的 token" autocomplete="off"></label>
     </div>
     <div class="row">
       <span id="s-test-result" class="hint"></span>
@@ -123,7 +123,7 @@
 
   <section class="card">
     <h2>網址 → 專案名稱</h2>
-    <p class="hint">讓同一個專案在 localhost、GitHub Pages、Vercel 都歸到同一個名字。沒設定時會自動猜（github.io 用 repo 名、vercel.app 用子網域）。</p>
+    <p class="hint">讓同一個專案在 localhost、GitHub Pages、Vercel 都歸到同一個名字。沒設定時會自動猜（github.io 用 repo 名、vercel.app 用子網域）。<br>不用特地來這裡填：快速記心得時把「專案」改掉，勾「以後…都算」就會自動加進這張表。</p>
     <div id="s-map"></div>
     <div class="row"><button class="btn" id="s-map-add">＋ 新增一筆</button><span class="grow"></span><button class="btn primary" id="s-map-save">儲存對照表</button></div>
   </section>

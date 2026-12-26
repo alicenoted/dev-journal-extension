@@ -203,7 +203,115 @@
       .sort((a, b) => b.createdAt - a.createdAt);
   }
 
+  // --- 在列表卡片上直接編輯 ---
+  let inlineId = null; // 正在卡片上編輯的那則
+  let inlineDirty = () => false;
+  let journalStale = false;
+
+  function closeInline() {
+    inlineId = null;
+    inlineDirty = () => false;
+    journalStale = false;
+    renderJournal();
+  }
+
+  function openInline(div, e) {
+    if (inlineId && inlineId !== e.id) {
+      const other = document.querySelector(`.entry[data-id="${CSS.escape(inlineId)}"]`);
+      if (inlineDirty()) {
+        toast('先儲存或取消正在編輯的那則');
+        other && other.querySelector('textarea').focus();
+        return;
+      }
+      closeInline();
+      div = document.querySelector(`.entry[data-id="${CSS.escape(e.id)}"]`);
+      if (!div) return;
+    }
+    inlineId = e.id;
+    div.classList.add('inline-editing');
+    div.innerHTML = `
+      <div class="entry-head">
+        <span>${DN.formatDateTime(e.createdAt).slice(11)}</span>
+        <span class="hint">編輯中</span>
+      </div>
+      ${e.title ? `<input class="ie-title" placeholder="標題（選填）" value="${esc(e.title)}">` : ''}
+      <textarea class="ie-content" placeholder="內容">${esc(e.content || '')}</textarea>
+      <div class="ie-fields">
+        <input class="ie-project" list="j-projects" placeholder="專案" value="${esc(e.project || DN.OVERALL_PROJECT)}">
+        <select class="ie-type">${DN.JOURNAL_TYPES.map((t) => `<option${t === e.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
+        <input class="ie-tags" placeholder="標籤（空白或逗號分隔）" value="${esc((e.tags || []).join(' '))}">
+      </div>
+      <div class="entry-foot">
+        <label class="inline"><input type="checkbox" class="ie-star"${e.star ? ' checked' : ''}> ⭐ 履歷亮點</label>
+        <button class="btn small ghost" data-a="more" title="標題、時間、相關網址、履歷素材">更多欄位…</button>
+        <span class="grow"></span>
+        <button class="btn small" data-a="cancel">取消 <kbd>Esc</kbd></button>
+        <button class="btn small primary" data-a="save">儲存 <kbd>Ctrl/⌘+Enter</kbd></button>
+      </div>`;
+    const q = (sel) => div.querySelector(sel);
+    const ta = q('.ie-content');
+    const fit = () => {
+      ta.style.height = 'auto';
+      ta.style.height = Math.max(ta.scrollHeight + 2, 90) + 'px';
+    };
+    fit();
+    ta.addEventListener('input', fit);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+
+    const read = () => ({
+      ...e,
+      title: q('.ie-title') ? q('.ie-title').value.trim() : e.title || '',
+      content: ta.value.trim(),
+      project: q('.ie-project').value.trim() || DN.OVERALL_PROJECT,
+      type: q('.ie-type').value,
+      tags: DN.parseTags(q('.ie-tags').value),
+      star: q('.ie-star').checked,
+    });
+    const snapshot = JSON.stringify(read());
+    inlineDirty = () => JSON.stringify(read()) !== snapshot;
+
+    const cancel = () => {
+      if (inlineDirty() && !confirm('放棄這次修改？')) return;
+      closeInline();
+    };
+    const save = async () => {
+      const next = read();
+      const hasStar = ['challenge', 'action', 'result', 'learning'].some((k) => (e[k] || '').trim());
+      if (!next.content && !next.title && !hasStar) return ta.focus();
+      if (inlineDirty()) {
+        await store.saveEntry(next);
+        await store.patchSettings({ lastProject: next.project });
+        toast('已更新');
+      }
+      closeInline();
+    };
+    q('[data-a=save]').onclick = save;
+    q('[data-a=cancel]').onclick = cancel;
+    q('[data-a=more]').onclick = () => {
+      // 帶著目前改到一半的內容，到左邊完整的編輯框
+      const cur = read();
+      closeInline();
+      loadIntoEditor(cur);
+    };
+    div.addEventListener('keydown', (ev) => {
+      if (ev.isComposing || ev.keyCode === 229) return; // 中文輸入法選字中
+      if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
+        ev.preventDefault();
+        save();
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        cancel();
+      }
+    });
+  }
+
   function renderJournal() {
+    if (inlineId) {
+      // 有卡片正在編輯：先不重畫，關掉編輯時再一起更新
+      journalStale = true;
+      return;
+    }
     fillFilterOptions();
     const list = filtered();
     const projects = new Set(journal.map((e) => e.project)).size;
@@ -231,6 +339,7 @@
       const dotTitle = e.dirty ? '待同步' : e.syncedPath ? '已同步：' + e.syncedPath : '只在瀏覽器';
       const div = document.createElement('div');
       div.className = 'entry';
+      div.dataset.id = e.id;
       div.innerHTML = `
         <div class="entry-head">
           <span>${DN.formatDateTime(e.createdAt).slice(11)}</span>
@@ -254,7 +363,10 @@
         div.classList.toggle('expanded');
         ev.target.textContent = div.classList.contains('expanded') ? '收合' : '展開';
       };
-      div.querySelector('[data-a=edit]').onclick = () => loadIntoEditor(e);
+      div.querySelector('[data-a=edit]').onclick = () => openInline(div, e);
+      // 雙擊內文也可以直接改
+      const body = div.querySelector('.body');
+      if (body) body.addEventListener('dblclick', () => openInline(div, e));
       div.querySelector('[data-a=delete]').onclick = async () => {
         if (!confirm('刪除這則心得？（GitHub 上的檔案也會一起刪除）')) return;
         await store.deleteEntry(e.id);
@@ -387,23 +499,48 @@
     };
   }
 
-  $('#s-test').addEventListener('click', async () => {
-    const g = readGithubForm();
+  // 顯示測試／儲存結果：kind = 'ok'｜'err'｜''（一般灰字）
+  function settingsMsg(text, kind = '') {
     const out = $('#s-test-result');
-    if (!g.owner || !g.repo || !g.token) return (out.textContent = '請先填完帳號、repo 與 token');
-    out.textContent = '測試中…';
+    out.textContent = text;
+    out.className = 'hint' + (kind ? ' ' + kind : '');
+  }
+  // 沒填的欄位標紅框並跳過去；回傳是否都填了
+  const GH_FIELDS = [
+    ['#s-owner', '帳號'],
+    ['#s-repo', 'Repo 名稱'],
+    ['#s-token', 'Token'],
+  ];
+  function checkGithubForm() {
+    const missing = GH_FIELDS.filter(([sel]) => !$(sel).value.trim());
+    GH_FIELDS.forEach(([sel]) => $(sel).classList.toggle('invalid', missing.some(([m]) => m === sel)));
+    if (missing.length) {
+      settingsMsg('還沒填：' + missing.map(([, name]) => name).join('、'), 'err');
+      $(missing[0][0]).focus();
+    }
+    return !missing.length;
+  }
+  GH_FIELDS.forEach(([sel]) => $(sel).addEventListener('input', (e) => e.target.classList.remove('invalid')));
+
+  $('#s-test').addEventListener('click', async () => {
+    if (!checkGithubForm()) return;
+    const g = readGithubForm();
+    settingsMsg('測試中…');
     try {
       const info = await GH.client(g).testConnection();
-      out.textContent = `✓ 連線成功：${info.fullName}（${info.private ? '私人' : '⚠️ 公開'} repo）`;
+      settingsMsg(`✓ 連線成功：${info.fullName}（${info.private ? '私人' : '⚠️ 公開'} repo），記得按「儲存」`, 'ok');
     } catch (e) {
-      out.textContent = '✗ ' + e.message;
+      settingsMsg('✗ ' + e.message, 'err');
     }
   });
   $('#s-save').addEventListener('click', async () => {
     const g = readGithubForm();
+    // 全部清空＝取消同步，可以直接存；只填一部分就提醒
+    if ((g.owner || g.repo || g.token) && !checkGithubForm()) return;
     await store.patchSettings({ github: g });
-    toast('已儲存，開始同步…');
-    chrome.runtime.sendMessage({ type: 'sync-now' });
+    settingsMsg(g.token ? '✓ 已儲存，開始同步' : '已清除 GitHub 設定', g.token ? 'ok' : '');
+    toast(g.token ? '已儲存，開始同步…' : '已清除 GitHub 設定');
+    if (g.token) chrome.runtime.sendMessage({ type: 'sync-now' });
     renderSync();
   });
 
