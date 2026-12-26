@@ -1,5 +1,5 @@
-// Service worker：快捷鍵、右鍵選單、截圖、外部資源下載、GitHub 同步排程。
-importScripts('lib/shared.js', 'lib/github.js', 'lib/standalone.js', 'lib/sync.js');
+// Service worker：快捷鍵、右鍵選單、截圖、外部資源下載、GitHub 同步與 Drive 上傳排程。
+importScripts('lib/shared.js', 'lib/github.js', 'lib/standalone.js', 'lib/media.js', 'lib/drive.js', 'lib/sync.js');
 
 const ANNOTATOR_FILES = ['lib/shared.js', 'content/snapshot.js', 'content/annotator.js'];
 
@@ -41,12 +41,22 @@ chrome.storage.onChanged.addListener((ch, area) => {
 let syncTimer = null;
 function syncSoon(delay = 4000) {
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => DNSync.runSync(), delay);
+  syncTimer = setTimeout(() => {
+    DNSync.runSync();
+    uploadNow();
+  }, delay);
+}
+// 上傳到 Drive；拿到連結後再同步一次，把連結寫進 repo 的心得
+async function uploadNow() {
+  if (await DNDrive.runUploads()) syncSoon(1000);
 }
 
 chrome.alarms.create('dn-sync', { periodInMinutes: 2 });
 chrome.alarms.onAlarm.addListener((a) => {
-  if (a.name === 'dn-sync') DNSync.runSync();
+  if (a.name !== 'dn-sync') return;
+  DNSync.runSync();
+  uploadNow();
+  DNMedia.cleanup();
 });
 chrome.runtime.onStartup.addListener(() => syncSoon(1000));
 
@@ -119,6 +129,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       syncSoon();
       return false;
     case 'sync-now':
+      uploadNow(); // 可能很久，不等它
       DNSync.runSync().then(() => sendResponse({ ok: true }));
       return true;
     case 'pull-review':
