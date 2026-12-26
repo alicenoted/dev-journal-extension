@@ -319,9 +319,11 @@
     if (!b) {
       b = document.createElement('div');
       b.className = 'link-banner';
+      b.innerHTML = '<span></span><button type="button">取消</button>';
+      b.querySelector('button').onclick = () => endLink();
       document.body.appendChild(b);
     }
-    b.textContent = text;
+    b.querySelector('span').textContent = text;
   }
   function startLink(id) {
     if (inlineId) return toast('先儲存或取消正在編輯的那則');
@@ -329,7 +331,8 @@
     document.body.classList.add('linking');
     const c = cardOf(id);
     c && c.classList.add('link-src');
-    linkBanner('點另一則心得把它們連起來（再點一次連接點或按 Esc 取消）');
+    linkBanner('選要連到哪一則：點另一則心得，或按 Esc 取消');
+    queueDraw();
   }
   function endLink() {
     linkFrom = null;
@@ -338,6 +341,7 @@
     const t = $('#j-list svg.links-temp');
     t && t.remove();
     linkBanner('');
+    queueDraw();
   }
   async function finishLink(targetId) {
     const from = linkFrom;
@@ -351,6 +355,28 @@
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && linkFrom) endLink();
   });
+
+  // 「顯示連線」開關：打開＝一直顯示；關掉＝滑鼠移到心得上才畫出它的連線
+  const linesToggle = $('#f-lines');
+  let showLines = localStorage.getItem('dn.showLines') !== '0';
+  linesToggle.checked = showLines;
+  linesToggle.addEventListener('change', () => {
+    showLines = linesToggle.checked;
+    localStorage.setItem('dn.showLines', showLines ? '1' : '0');
+    selLine = null;
+    queueDraw();
+  });
+
+  // 點一下連線可以選取，再按 Delete 或旁邊的「刪除」拿掉
+  let selLine = null; // 'a|b'
+  async function deleteSelLine() {
+    if (!selLine) return;
+    const [a, b] = selLine.split('|');
+    selLine = null;
+    await store.unlinkEntries(a, b);
+    queueDraw();
+    toast('已刪除連線');
+  }
 
   function linkPath(x, y1, y2) {
     const g = Math.min(24, 8 + Math.abs(y2 - y1) / 30); // 距離越遠彎越多，但不超出左邊的空間
@@ -366,7 +392,8 @@
       box.prepend(svg);
     }
     svg.innerHTML = '';
-    const hover = box.dataset.hover || '';
+    const hover = linkFrom || box.dataset.hover || '';
+    let selMid = null;
     for (const card of box.querySelectorAll('.entry[data-id]')) {
       const e = byId(card.dataset.id);
       if (!e) continue;
@@ -374,12 +401,66 @@
         if (rid < e.id) continue; // 每對只畫一次
         const other = cardOf(rid);
         if (!other) continue; // 被篩選掉了
+        const key = e.id + '|' + rid;
+        const on = hover && (hover === e.id || hover === rid);
+        const sel = selLine === key;
+        if (!showLines && !on && !sel) continue;
+        const x = card.offsetLeft;
+        const y1 = card.offsetTop + dotY;
+        const y2 = other.offsetTop + dotY;
+        const d = linkPath(x, y1, y2);
         const path = document.createElementNS(SVG_NS, 'path');
-        path.setAttribute('d', linkPath(card.offsetLeft, card.offsetTop + dotY, other.offsetTop + dotY));
-        if (hover && (hover === e.id || hover === rid)) path.classList.add('hl');
+        path.setAttribute('d', d);
+        if (sel) path.classList.add('sel');
+        else if (on) path.classList.add('hl');
         svg.appendChild(path);
+        // 透明的粗線，比較好點到
+        const hit = document.createElementNS(SVG_NS, 'path');
+        hit.setAttribute('d', d);
+        hit.classList.add('hit');
+        hit.addEventListener('click', () => {
+          selLine = key;
+          queueDraw();
+        });
+        svg.appendChild(hit);
+        if (sel) selMid = { x: x - 0.75 * Math.min(24, 8 + Math.abs(y2 - y1) / 30), y: (y1 + y2) / 2 };
       }
     }
+    let del = box.querySelector('.link-del');
+    if (!selMid) {
+      if (selLine) selLine = null; // 那條線已經不在了
+      if (del) del.remove();
+      return;
+    }
+    if (!del) {
+      del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'link-del';
+      del.textContent = '刪除';
+      del.setAttribute('aria-label', '刪除這條連線');
+      del.onclick = deleteSelLine;
+      del.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Delete' || ev.key === 'Backspace') {
+          ev.preventDefault();
+          deleteSelLine();
+        } else if (ev.key === 'Escape') {
+          selLine = null;
+          queueDraw();
+        }
+      });
+      del.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (document.activeElement !== del && selLine) {
+            selLine = null;
+            queueDraw();
+          }
+        }, 0);
+      });
+      box.appendChild(del);
+      del.focus({ preventScroll: true });
+    }
+    del.style.left = selMid.x + 'px';
+    del.style.top = selMid.y + 'px';
   }
   let drawQueued = false;
   const queueDraw = () => {
@@ -398,6 +479,7 @@
       ev.preventDefault();
       if (linkFrom === e.id) return endLink(); // 再點一次＝取消
       if (linkFrom) return finishLink(e.id); // 點別則的連接點也算選它
+      selLine = null;
       startLink(e.id);
       if (!linkFrom) return;
       const box = $('#j-list');
