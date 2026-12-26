@@ -252,9 +252,15 @@
     content.focus();
   }
   $('#save').addEventListener('click', save);
+  // Enter 換行；⌘+Enter（Windows 是 Ctrl+Enter）儲存，跟頁面標註的 note 一樣
+  const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  if (!IS_MAC) {
+    content.placeholder = content.placeholder.replace('⌘+Enter', 'Ctrl+Enter');
+    $('#save').title = 'Ctrl+Enter';
+  }
   content.addEventListener('keydown', (e) => {
     // 中文輸入法選字時的 Enter 不算
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       save();
     }
