@@ -91,7 +91,7 @@ test('Markdown：沒有附件的舊心得不變，有附件列出連結', () => 
   const { DN } = setup().ctx;
   const old = entry({ attachments: undefined });
   assert.ok(!DN.entryToMarkdown(old).includes('附件'));
-  const md = DN.entryToMarkdown(entry(), { a: att({ link: 'https://d/1', driveName: 'n.mp4' }) });
+  const md = DN.entryToMarkdown(entry(), [], { a: att({ link: 'https://d/1', driveName: 'n.mp4' }) });
   assert.match(md, /## 附件（Google Drive）\n\n- \[影片 1：n\.mp4\]\(https:\/\/d\/1\)/);
   assert.match(DN.entryToMarkdown(entry()), /- 影片 1（還沒上傳到 Drive）/);
   assert.equal(DN.entryTitle(entry({ content: '' })), '（影片）');
