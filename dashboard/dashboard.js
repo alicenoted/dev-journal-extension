@@ -306,138 +306,6 @@
     });
   }
 
-  // --- 連接相關心得：卡片左邊的連接點，拖曳（或點一下再點另一則）連在一起 ---
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  let linkFrom = null; // 連線起點的心得 id
-  const byId = (id) => journal.find((x) => x.id === id);
-  const cardOf = (id) => document.querySelector(`#j-list .entry[data-id="${CSS.escape(id)}"]`);
-  const dotY = 22; // 連接點在卡片上的高度
-
-  function linkBanner(text) {
-    let b = $('.link-banner');
-    if (!text) return b && b.remove();
-    if (!b) {
-      b = document.createElement('div');
-      b.className = 'link-banner';
-      document.body.appendChild(b);
-    }
-    b.textContent = text;
-  }
-  function startLink(id) {
-    if (inlineId) return toast('先儲存或取消正在編輯的那則');
-    linkFrom = id;
-    document.body.classList.add('linking');
-    const c = cardOf(id);
-    c && c.classList.add('link-src');
-    linkBanner('點另一則心得把它們連起來（再點一次連接點或按 Esc 取消）');
-  }
-  function endLink() {
-    linkFrom = null;
-    document.body.classList.remove('linking');
-    document.querySelectorAll('.entry.link-src').forEach((c) => c.classList.remove('link-src'));
-    const t = $('#j-list svg.links-temp');
-    t && t.remove();
-    linkBanner('');
-  }
-  async function finishLink(targetId) {
-    const from = linkFrom;
-    endLink();
-    if (!from || from === targetId) return;
-    const a = byId(from);
-    if (a && (a.related || []).includes(targetId)) return toast('這兩則已經連在一起了');
-    await store.linkEntries(from, targetId);
-    toast('已連在一起 🔗');
-  }
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && linkFrom) endLink();
-  });
-
-  function linkPath(x, y1, y2) {
-    const g = Math.min(24, 8 + Math.abs(y2 - y1) / 30); // 距離越遠彎越多，但不超出左邊的空間
-    return `M ${x} ${y1} C ${x - g} ${y1}, ${x - g} ${y2}, ${x} ${y2}`;
-  }
-  // 在列表左側畫出所有連線
-  function drawLinks() {
-    const box = $('#j-list');
-    let svg = box.querySelector('svg.links');
-    if (!svg) {
-      svg = document.createElementNS(SVG_NS, 'svg');
-      svg.classList.add('links');
-      box.prepend(svg);
-    }
-    svg.innerHTML = '';
-    const hover = box.dataset.hover || '';
-    for (const card of box.querySelectorAll('.entry[data-id]')) {
-      const e = byId(card.dataset.id);
-      if (!e) continue;
-      for (const rid of e.related || []) {
-        if (rid < e.id) continue; // 每對只畫一次
-        const other = cardOf(rid);
-        if (!other) continue; // 被篩選掉了
-        const path = document.createElementNS(SVG_NS, 'path');
-        path.setAttribute('d', linkPath(card.offsetLeft, card.offsetTop + dotY, other.offsetTop + dotY));
-        if (hover && (hover === e.id || hover === rid)) path.classList.add('hl');
-        svg.appendChild(path);
-      }
-    }
-  }
-  let drawQueued = false;
-  const queueDraw = () => {
-    if (drawQueued) return;
-    drawQueued = true;
-    requestAnimationFrame(() => {
-      drawQueued = false;
-      drawLinks();
-    });
-  };
-  new ResizeObserver(queueDraw).observe($('#j-list'));
-
-  // 拖曳連接點：畫一條跟著滑鼠的虛線，放開在哪張卡片上就連到那則
-  function bindLinkDot(dot, e) {
-    dot.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      if (linkFrom === e.id) return endLink(); // 再點一次＝取消
-      if (linkFrom) return finishLink(e.id); // 點別則的連接點也算選它
-      startLink(e.id);
-      if (!linkFrom) return;
-      const box = $('#j-list');
-      const card = cardOf(e.id);
-      const sx = card.offsetLeft;
-      const sy = card.offsetTop + dotY;
-      const start = { x: ev.clientX, y: ev.clientY };
-      let moved = false;
-      const temp = document.createElementNS(SVG_NS, 'svg');
-      temp.classList.add('links-temp');
-      const path = document.createElementNS(SVG_NS, 'path');
-      temp.appendChild(path);
-      box.appendChild(temp);
-      const move = (mv) => {
-        if (Math.hypot(mv.clientX - start.x, mv.clientY - start.y) > 5) moved = true;
-        const r = box.getBoundingClientRect();
-        const px = mv.clientX - r.left;
-        const py = mv.clientY - r.top;
-        path.setAttribute('d', `M ${sx} ${sy} C ${sx - 30} ${sy}, ${px - 30} ${py}, ${px} ${py}`);
-        document.querySelectorAll('.entry.link-target').forEach((c) => c.classList.remove('link-target'));
-        const over = document.elementFromPoint(mv.clientX, mv.clientY);
-        const t = over && over.closest('#j-list .entry');
-        if (t && t.dataset.id !== e.id) t.classList.add('link-target');
-      };
-      const up = (u) => {
-        document.removeEventListener('pointermove', move);
-        document.removeEventListener('pointerup', up);
-        document.querySelectorAll('.entry.link-target').forEach((c) => c.classList.remove('link-target'));
-        temp.remove();
-        if (!moved) return; // 只是點一下：留在「選另一則」模式
-        const over = document.elementFromPoint(u.clientX, u.clientY);
-        const t = over && over.closest('#j-list .entry');
-        if (t && t.dataset.id !== e.id) finishLink(t.dataset.id);
-        else endLink();
-      };
-      document.addEventListener('pointermove', move);
-      document.addEventListener('pointerup', up);
-    });
-  }
-
   function renderJournal() {
     if (inlineId) {
       // 有卡片正在編輯：先不重畫，關掉編輯時再一起更新
@@ -469,12 +337,10 @@
       ].filter(([, v]) => v);
       const dotCls = e.dirty ? 'wait' : e.syncedPath ? '' : 'local';
       const dotTitle = e.dirty ? '待同步' : e.syncedPath ? '已同步：' + e.syncedPath : '只在瀏覽器';
-      const rel = (e.related || []).map(byId).filter(Boolean);
       const div = document.createElement('div');
-      div.className = 'entry' + (rel.length ? ' has-links' : '');
+      div.className = 'entry';
       div.dataset.id = e.id;
       div.innerHTML = `
-        <button class="link-dot" title="連接點：拖曳到另一則心得（或點一下再點那則），把相關的心得連在一起"></button>
         <div class="entry-head">
           <span>${DN.formatDateTime(e.createdAt).slice(11)}</span>
           <span class="proj">${esc(e.project || DN.OVERALL_PROJECT)}</span>
@@ -485,16 +351,6 @@
         ${e.content ? `<div class="body">${esc(e.content)}</div>` : ''}
         ${star.length ? `<div class="star-fields">${star.map(([k, v]) => `<div><b>${k}：</b>${esc(v)}</div>`).join('')}</div>` : ''}
         ${e.tags && e.tags.length ? `<div class="tags">${e.tags.map((t) => `<span>#${esc(t)}</span>`).join('')}</div>` : ''}
-        ${
-          rel.length
-            ? `<div class="related">${rel
-                .map(
-                  (r) =>
-                    `<span class="rel-chip" data-id="${esc(r.id)}"><a href="#" data-a="goto" title="跳到這則">🔗 ${esc(DN.entryTitle(r).slice(0, 28))}</a><button data-a="unlink" title="取消連結">×</button></span>`
-                )
-                .join('')}</div>`
-            : ''
-        }
         <div class="entry-foot">
           <span class="dot ${dotCls}" title="${esc(dotTitle)}"></span>
           ${e.url ? `<a href="${esc(e.url)}" target="_blank" title="${esc(e.url)}">${esc(e.pageTitle || e.url)}</a>` : ''}
@@ -507,59 +363,17 @@
         div.classList.toggle('expanded');
         ev.target.textContent = div.classList.contains('expanded') ? '收合' : '展開';
       };
-      bindLinkDot(div.querySelector('.link-dot'), e);
-      // 選連線目標時，點整張卡片就好（不觸發卡片上的按鈕）
-      div.addEventListener(
-        'click',
-        (ev) => {
-          if (!linkFrom || linkFrom === e.id || ev.target.closest('.link-dot')) return;
-          ev.preventDefault();
-          ev.stopPropagation();
-          finishLink(e.id);
-        },
-        true
-      );
-      div.addEventListener('mouseenter', () => {
-        $('#j-list').dataset.hover = e.id;
-        queueDraw();
-      });
-      div.addEventListener('mouseleave', () => {
-        delete $('#j-list').dataset.hover;
-        queueDraw();
-      });
-      div.querySelectorAll('.rel-chip').forEach((chip) => {
-        const rid = chip.dataset.id;
-        chip.querySelector('[data-a=goto]').onclick = (ev) => {
-          ev.preventDefault();
-          const t = cardOf(rid);
-          if (!t) return toast('那則被目前的篩選條件藏起來了');
-          t.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          t.classList.remove('flash');
-          void t.offsetWidth;
-          t.classList.add('flash');
-        };
-        chip.querySelector('[data-a=unlink]').onclick = async () => {
-          await store.unlinkEntries(e.id, rid);
-          toast('已取消連結');
-        };
-      });
       div.querySelector('[data-a=edit]').onclick = () => openInline(div, e);
       // 雙擊內文也可以直接改
       const body = div.querySelector('.body');
       if (body) body.addEventListener('dblclick', () => openInline(div, e));
       div.querySelector('[data-a=delete]').onclick = async () => {
-        if (!confirm('刪除這則心得？（GitHub 上的檔案也會一起刪除' + ((e.related || []).length ? '，和其他心得的連結也會取消' : '') + '）')) return;
+        if (!confirm('刪除這則心得？（GitHub 上的檔案也會一起刪除）')) return;
         await store.deleteEntry(e.id);
         if (editingId === e.id) resetEditor();
       };
       box.appendChild(div);
     }
-    if (linkFrom) {
-      const c = cardOf(linkFrom);
-      if (c) c.classList.add('link-src');
-      else endLink();
-    }
-    queueDraw();
   }
   Object.values(F).forEach((x) => x.addEventListener('input', renderJournal));
 
@@ -571,7 +385,7 @@
       if (kind === 'md') {
         const md = list
           .sort((a, b) => a.createdAt - b.createdAt)
-          .map((e) => DN.entryToMarkdown(e, journal))
+          .map(DN.entryToMarkdown)
           .join('\n\n---\n\n');
         download(`開發心得-${DN.stamp(Date.now())}.md`, md, 'text/markdown');
         return;
