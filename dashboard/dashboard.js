@@ -387,23 +387,48 @@
     };
   }
 
-  $('#s-test').addEventListener('click', async () => {
-    const g = readGithubForm();
+  // 顯示測試／儲存結果：kind = 'ok'｜'err'｜''（一般灰字）
+  function settingsMsg(text, kind = '') {
     const out = $('#s-test-result');
-    if (!g.owner || !g.repo || !g.token) return (out.textContent = '請先填完帳號、repo 與 token');
-    out.textContent = '測試中…';
+    out.textContent = text;
+    out.className = 'hint' + (kind ? ' ' + kind : '');
+  }
+  // 沒填的欄位標紅框並跳過去；回傳是否都填了
+  const GH_FIELDS = [
+    ['#s-owner', '帳號'],
+    ['#s-repo', 'Repo 名稱'],
+    ['#s-token', 'Token'],
+  ];
+  function checkGithubForm() {
+    const missing = GH_FIELDS.filter(([sel]) => !$(sel).value.trim());
+    GH_FIELDS.forEach(([sel]) => $(sel).classList.toggle('invalid', missing.some(([m]) => m === sel)));
+    if (missing.length) {
+      settingsMsg('還沒填：' + missing.map(([, name]) => name).join('、'), 'err');
+      $(missing[0][0]).focus();
+    }
+    return !missing.length;
+  }
+  GH_FIELDS.forEach(([sel]) => $(sel).addEventListener('input', (e) => e.target.classList.remove('invalid')));
+
+  $('#s-test').addEventListener('click', async () => {
+    if (!checkGithubForm()) return;
+    const g = readGithubForm();
+    settingsMsg('測試中…');
     try {
       const info = await GH.client(g).testConnection();
-      out.textContent = `✓ 連線成功：${info.fullName}（${info.private ? '私人' : '⚠️ 公開'} repo）`;
+      settingsMsg(`✓ 連線成功：${info.fullName}（${info.private ? '私人' : '⚠️ 公開'} repo），記得按「儲存」`, 'ok');
     } catch (e) {
-      out.textContent = '✗ ' + e.message;
+      settingsMsg('✗ ' + e.message, 'err');
     }
   });
   $('#s-save').addEventListener('click', async () => {
     const g = readGithubForm();
+    // 全部清空＝取消同步，可以直接存；只填一部分就提醒
+    if ((g.owner || g.repo || g.token) && !checkGithubForm()) return;
     await store.patchSettings({ github: g });
-    toast('已儲存，開始同步…');
-    chrome.runtime.sendMessage({ type: 'sync-now' });
+    settingsMsg(g.token ? '✓ 已儲存，開始同步' : '已清除 GitHub 設定', g.token ? 'ok' : '');
+    toast(g.token ? '已儲存，開始同步…' : '已清除 GitHub 設定');
+    if (g.token) chrome.runtime.sendMessage({ type: 'sync-now' });
     renderSync();
   });
 

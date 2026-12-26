@@ -96,3 +96,9 @@ code { font: 12px ui-monospace, monospace; background: #f4f4f5; padding: 1px 5px
   .tab { grid-template-columns: 1fr; }
   .editor { position: static; }
 }
+
+/* 設定頁：沒填的欄位、測試結果 */
+input.invalid { border-color: #dc2626; background: #fef2f2; }
+input.invalid:focus { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
+.hint.err { color: #b91c1c; font-weight: 600; }
+.hint.ok { color: #15803d; font-weight: 600; }
