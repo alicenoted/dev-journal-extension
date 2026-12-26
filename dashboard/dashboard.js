@@ -80,6 +80,88 @@
   // =====================================================================
   let journal = await store.getJournal();
   let editingId = null;
+
+  // --- 附件（圖片、影片） ---
+  let atts = await store.getAttachments(journal.flatMap((e) => e.attachments || []));
+  function attsHtml(e) {
+    return (e.attachments || [])
+      .map((ref) => {
+        const a = atts[ref.id];
+        const what = ref.kind === 'video' ? '影片' : '圖片';
+        if (!a) return `<div class="att"><div class="pic">找不到${what}</div></div>`;
+        const pct = Math.round((a.progress || 0) * 100);
+        const state =
+          a.status === 'error'
+            ? `<div class="att-state err" title="${esc(a.error)}">${esc(a.error)}</div><button class="btn small" data-retry="${esc(a.id)}">重試</button>`
+            : a.status === 'uploading'
+              ? `<div class="bar"><i style="width:${pct}%"></i></div><div class="att-state">上傳到 Drive ${pct}%</div>`
+              : a.status === 'waiting'
+                ? '<div class="att-state wait">等待上傳</div>'
+                : '';
+        return `<div class="att ${ref.kind}">
+          <button class="pic" data-att="${esc(a.id)}" aria-label="${ref.kind === 'video' ? '在 Drive 開啟影片' : '放大圖片'}" title="${esc(a.name)}"
+            style="${a.thumb ? `background-image:url('${esc(a.thumb)}')` : ''}">${a.thumb ? '' : `<span>${esc(a.name || what)}</span>`}</button>${state}</div>`;
+      })
+      .join('');
+  }
+  // 只更新縮圖那一塊，不重畫整個列表（上傳進度會一直變）
+  function refreshAtts(ids) {
+    for (const e of journal) {
+      if (!(e.attachments || []).some((x) => ids.has(x.id))) continue;
+      const box = document.querySelector(`.entry[data-id="${CSS.escape(e.id)}"] .atts`);
+      if (box) box.innerHTML = attsHtml(e);
+    }
+  }
+  const viewer = $('#att-view');
+  let viewUrl = '';
+  async function openAtt(id) {
+    const a = atts[id];
+    if (!a) return;
+    if (a.kind === 'video') {
+      if (a.link) window.open(a.link, '_blank', 'noopener');
+      else toast('影片還沒上傳到 Drive，傳完就能打開');
+      return;
+    }
+    const img = viewer.querySelector('img');
+    const msg = viewer.querySelector('.att-view-msg');
+    const link = viewer.querySelector('a');
+    img.src = a.thumb || ''; // 先放縮圖，原圖到了再換
+    img.alt = a.name || '圖片';
+    link.hidden = !a.link;
+    if (a.link) link.href = a.link;
+    msg.textContent = '讀取原圖中…';
+    viewer.dataset.id = id;
+    viewer.showModal();
+    try {
+      const local = a.driveId ? null : await DNMedia.getFile(id);
+      const blob = a.driveId ? await DNDrive.download(a.driveId) : local && local.blob;
+      if (!viewer.open || viewer.dataset.id !== id) return;
+      if (!blob) throw new Error('原檔不在這台電腦');
+      viewUrl = URL.createObjectURL(blob);
+      img.src = viewUrl;
+      msg.textContent = '';
+    } catch (e) {
+      if (viewer.dataset.id === id) msg.textContent = '只能顯示縮圖：' + (e.message || e);
+    }
+  }
+  viewer.addEventListener('click', (ev) => {
+    if (ev.target === viewer || ev.target.closest('.att-view-close')) viewer.close();
+  });
+  viewer.addEventListener('close', () => {
+    URL.revokeObjectURL(viewUrl);
+    viewUrl = '';
+    viewer.dataset.id = '';
+  });
+  $('#j-list').addEventListener('click', async (ev) => {
+    const pic = ev.target.closest('[data-att]');
+    if (pic) return openAtt(pic.dataset.att);
+    const retry = ev.target.closest('[data-retry]');
+    if (retry) {
+      await store.patchAttachment(retry.dataset.retry, { status: 'waiting', error: '' });
+      DN.requestSync();
+    }
+  });
+
   const J = {
     content: $('#j-content'),
     title: $('#j-title'),
@@ -143,8 +225,8 @@
   async function saveEditor() {
     const content = J.content.value.trim();
     const hasStar = ['challenge', 'action', 'result', 'learning'].some((k) => J[k].value.trim());
-    if (!content && !J.title.value.trim() && !hasStar) return J.content.focus();
     const prev = journal.find((x) => x.id === editingId) || {};
+    if (!content && !J.title.value.trim() && !hasStar && !(prev.attachments || []).length) return J.content.focus();
     const t = J.time.value ? new Date(J.time.value).getTime() : Date.now();
     const entry = {
       ...prev,
@@ -278,7 +360,7 @@
     const save = async () => {
       const next = read();
       const hasStar = ['challenge', 'action', 'result', 'learning'].some((k) => (e[k] || '').trim());
-      if (!next.content && !next.title && !hasStar) return ta.focus();
+      if (!next.content && !next.title && !hasStar && !(e.attachments || []).length) return ta.focus();
       if (inlineDirty()) {
         await store.saveEntry(next);
         await store.patchSettings({ lastProject: next.project });
@@ -349,6 +431,7 @@
         </div>
         ${e.title ? `<h3>${esc(e.title)}</h3>` : ''}
         ${e.content ? `<div class="body">${esc(e.content)}</div>` : ''}
+        ${e.attachments && e.attachments.length ? `<div class="atts">${attsHtml(e)}</div>` : ''}
         ${star.length ? `<div class="star-fields">${star.map(([k, v]) => `<div><b>${k}：</b>${esc(v)}</div>`).join('')}</div>` : ''}
         ${e.tags && e.tags.length ? `<div class="tags">${e.tags.map((t) => `<span>#${esc(t)}</span>`).join('')}</div>` : ''}
         <div class="entry-foot">
@@ -368,7 +451,7 @@
       const body = div.querySelector('.body');
       if (body) body.addEventListener('dblclick', () => openInline(div, e));
       div.querySelector('[data-a=delete]').onclick = async () => {
-        if (!confirm('刪除這則心得？（GitHub 上的檔案也會一起刪除）')) return;
+        if (!confirm(`刪除這則心得？（GitHub 上的檔案也會一起刪除${(e.attachments || []).length ? '，圖片和影片會移到 Drive 垃圾桶' : ''}）`)) return;
         await store.deleteEntry(e.id);
         if (editingId === e.id) resetEditor();
       };
@@ -385,12 +468,12 @@
       if (kind === 'md') {
         const md = list
           .sort((a, b) => a.createdAt - b.createdAt)
-          .map(DN.entryToMarkdown)
+          .map((e) => DN.entryToMarkdown(e, atts))
           .join('\n\n---\n\n');
         download(`開發心得-${DN.stamp(Date.now())}.md`, md, 'text/markdown');
         return;
       }
-      const ok = await DN.copyText(DN.journalToClaudePrompt(list, kind));
+      const ok = await DN.copyText(DN.journalToClaudePrompt(list, kind, atts));
       toast(ok ? `已複製 ${list.length} 則，貼到 Claude 就可以` : '複製失敗');
     })
   );
@@ -595,6 +678,53 @@
       await store.patchSettings({ displayMode: r.value });
     })
   );
+  // --- Google Drive ---
+  async function renderDrive() {
+    const { drive } = await store.getSettings();
+    const st = await store.get('driveState', {});
+    const on = !!drive.email;
+    const waiting = Object.values(atts).filter((a) => a.status !== 'done').length;
+    $('#d-redirect').textContent = DNDrive.redirectUrl();
+    $('#d-off').hidden = on;
+    $('#d-on').hidden = !on;
+    $('#d-email').textContent = on ? (st.needsReconnect ? '需要重新連接 ' : '✓ 已連接 ') + drive.email : '';
+    $('#d-email').className = 'grow hint ' + (st.needsReconnect ? 'err' : 'ok');
+    $('#d-again').hidden = !st.needsReconnect;
+    $('#d-state').textContent = [waiting ? `${waiting} 個檔案還沒上傳` : '', on && st.error ? st.error : ''].filter(Boolean).join('。');
+  }
+  async function connectDrive() {
+    const input = $('#d-client');
+    const clientId = input.value.trim();
+    const out = $('#d-result');
+    input.classList.toggle('invalid', !/\.apps\.googleusercontent\.com$/.test(clientId));
+    if (input.classList.contains('invalid')) {
+      out.textContent = '請貼上用戶端 ID，結尾是 .apps.googleusercontent.com';
+      out.className = 'hint err';
+      return input.focus();
+    }
+    out.textContent = '等待 Google 登入…';
+    out.className = 'hint';
+    try {
+      await DNDrive.connect(clientId);
+      out.textContent = '';
+      toast('已連接 Google Drive');
+      DN.requestSync();
+    } catch (e) {
+      out.textContent = e.message || String(e);
+      out.className = 'hint err';
+    }
+    renderDrive();
+  }
+  $('#d-connect').addEventListener('click', connectDrive);
+  $('#d-again').addEventListener('click', connectDrive);
+  $('#d-client').value = (await store.getSettings()).drive.clientId;
+  $('#d-disconnect').addEventListener('click', async () => {
+    if (!confirm('中斷連接？已經上傳的檔案會留在 Drive，之後加入的會先存在這個瀏覽器。')) return;
+    await DNDrive.disconnect();
+    renderDrive();
+  });
+  $('#d-copy').addEventListener('click', async () => toast((await DN.copyText(DNDrive.redirectUrl())) ? '已複製網址' : '複製失敗'));
+
   $('#s-shortcuts').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
   // --- 備份 ---
@@ -608,9 +738,11 @@
         continue;
       }
       if (!withSnap && (k.startsWith('snapdom:') || k.startsWith('snapshot:'))) continue;
-      if (k === 'popupDraft' || k === 'journalDraft' || k === 'syncState') continue;
+      if (['popupDraft', 'journalDraft', 'syncState', 'driveState', 'driveFolders', 'pendingDriveDeletes'].includes(k)) continue;
       data[k] = v;
     }
+    const left = Object.values(atts).filter((a) => a.status !== 'done').length;
+    if (left) toast(`注意：${left} 個還沒上傳到 Drive 的圖片、影片不在備份裡`);
     download(`dev-notes-backup-${DN.stamp(Date.now())}.json`, JSON.stringify({ app: 'dev-notes', version: 1, data }, null, 1), 'application/json');
   });
   $('#b-import').addEventListener('change', async (ev) => {
@@ -635,7 +767,7 @@
       }
       await store.set('reviews', curR);
       for (const [k, v] of Object.entries(d)) {
-        if ((k.startsWith('snapdom:') || k.startsWith('snapshot:')) && !(await store.get(k, null))) await store.set(k, v);
+        if (/^(snapdom|snapshot|att):/.test(k) && !(await store.get(k, null))) await store.set(k, v);
       }
       if (d.settings) {
         const s = await store.getSettings();
@@ -653,8 +785,18 @@
     if (area !== 'local') return;
     if (ch.journal) {
       journal = ch.journal.newValue || [];
+      atts = await store.getAttachments(journal.flatMap((e) => e.attachments || []));
       renderJournal();
     }
+    const changed = Object.keys(ch).filter((k) => k.startsWith('att:'));
+    if (changed.length) {
+      for (const k of changed) {
+        if (ch[k].newValue) atts[k.slice(4)] = ch[k].newValue;
+        else delete atts[k.slice(4)];
+      }
+      refreshAtts(new Set(changed.map((k) => k.slice(4))));
+    }
+    if (changed.length || ch.journal || ch.driveState || ch.settings) renderDrive();
     if (ch.reviews) {
       reviews = ch.reviews.newValue || {};
       renderReviews();
@@ -666,4 +808,5 @@
   renderReviews();
   renderSettings();
   renderSync();
+  renderDrive();
 })();

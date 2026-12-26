@@ -113,6 +113,42 @@
   </section>
 
   <section class="card">
+    <h2>Google Drive（圖片、影片）</h2>
+    <p class="hint">心得裡的圖片和影片會存到你的 Drive「開發筆記／專案名稱」，心得只記連結。外掛只能存取它自己建立的檔案，看不到 Drive 裡的其他東西。</p>
+    <div id="d-off">
+      <label>用戶端 ID<input id="d-client" placeholder="例如 1234567890-abc.apps.googleusercontent.com" autocomplete="off"></label>
+      <div class="row">
+        <span id="d-result" class="hint" role="status"></span>
+        <span class="grow"></span>
+        <button class="btn primary" id="d-connect">連接 Google Drive</button>
+      </div>
+    </div>
+    <div id="d-on" class="row" hidden>
+      <span id="d-email" class="grow hint"></span>
+      <button class="btn primary" id="d-again" hidden>重新連接</button>
+      <button class="btn" id="d-disconnect">中斷連接</button>
+    </div>
+    <p id="d-state" class="hint"></p>
+    <details>
+      <summary>為什麼需要用戶端 ID？</summary>
+      <p class="hint">Google 規定，任何程式要把檔案放進你的 Drive，都要先登記身分，用戶端 ID 就是這張「識別證」。登入時 Google 會用它告訴你是誰在要求權限，你也隨時可以撤銷。</p>
+      <p class="hint">這個外掛沒有上架、也沒有自己的伺服器，所以由你用自己的帳號登記一張。好處是檔案直接從你的瀏覽器傳到你的 Drive，中間不經過任何人。它不是密碼，單靠這串 ID 沒有人能讀你的檔案。只要設定一次，不用付費。</p>
+    </details>
+    <details>
+      <summary>怎麼建立用戶端 ID？</summary>
+      <ol>
+        <li>打開 <a href="https://console.cloud.google.com/projectcreate" target="_blank">Google Cloud</a>，建立一個專案，名稱填「開發筆記」。</li>
+        <li>打開 <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank">Google Drive API</a>，確認上方選的是剛剛的專案，按「啟用」。</li>
+        <li>打開 <a href="https://console.cloud.google.com/auth/overview" target="_blank">Google 驗證平台</a>，按「開始」：應用程式名稱填「開發筆記」，目標對象選「外部」，信箱填自己的。</li>
+        <li>到「目標對象」，把發布狀態改成「正式版」（按「發布應用程式」）。停在「測試」的話，授權 7 天就會過期。</li>
+        <li>到「用戶端」→「建立用戶端」，類型選「<b>網頁應用程式</b>」，在「已授權的重新導向 URI」貼上這個網址：<br><code id="d-redirect"></code> <button class="btn small" id="d-copy">複製</button></li>
+        <li>建立後複製「用戶端 ID」貼到上面，按「連接 Google Drive」。「用戶端密鑰」用不到，不要貼。</li>
+      </ol>
+      <p class="hint">換另一台電腦時用同一個用戶端 ID 就好，但那台的重新導向網址可能不同，要再加進第 5 步的清單。</p>
+    </details>
+  </section>
+
+  <section class="card">
     <h2>顯示方式</h2>
     <p class="hint">點擴充功能圖示（或按 <kbd>Alt+Shift+J</kbd>）時要打開哪一種。</p>
     <label class="inline"><input type="radio" name="s-display" value="popup"> <b>小視窗</b>：跳出來，點別的地方就收起</label>
@@ -152,9 +188,15 @@
   </section>
 </main>
 
+<dialog id="att-view" aria-label="圖片">
+  <img alt="">
+  <div class="att-view-bar"><span class="att-view-msg"></span><a class="btn" target="_blank" rel="noopener">在 Drive 開啟</a><button class="btn att-view-close">關閉</button></div>
+</dialog>
 <div class="toast"></div>
 <script src="../lib/shared.js"></script>
 <script src="../lib/github.js"></script>
+<script src="../lib/media.js"></script>
+<script src="../lib/drive.js"></script>
 <script src="../lib/standalone.js"></script>
 <script src="dashboard.js"></script>
 </body>

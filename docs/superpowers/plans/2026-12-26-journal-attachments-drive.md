@@ -35,19 +35,19 @@
 - `DNMedia.add(file) → { id, kind }`、`kindOf(file) → 'image' | 'video' | ''`、`getFile(id)`、`patchFile(id, patch)`、`deleteFile(id)`、`discard(id)`、`cleanup()`
 - `DNDrive.connect(clientId) → email`、`disconnect()`、`redirectUrl()`、`download(driveId) → Blob`、`runUploads() → boolean`（有變動，需要再同步 GitHub）
 
-- [ ] 寫 Markdown、續傳、刪除中、授權過期、搬資料夾的測試，確認失敗
-- [ ] 實作後 `node --test test/` 全過，commit
+- [x] 寫 Markdown、續傳、刪除中、授權過期、搬資料夾的測試，確認失敗
+- [x] 實作後 `node --test test/` 全過，commit
 
 ### Task 2: 快速記心得
 
 **Files:** Modify `popup/popup.{html,js,css}`
 
-- [ ] 貼上、拖曳、縮圖、移除、草稿、只有附件也能存
-- [ ] 真的 Chromium 載入擴充功能，確認以上行為，commit
+- [x] 貼上、拖曳、縮圖、移除、草稿、只有附件也能存
+- [x] 真的 Chromium 載入擴充功能，確認以上行為，commit
 
 ### Task 3: 管理頁與設定
 
 **Files:** Modify `dashboard/dashboard.{html,js,css}`, `README.md`
 
-- [ ] 卡片縮圖與進度、放大、影片開 Drive、重試；設定頁連接；備份匯出匯入
-- [ ] 模擬 Drive 走完整流程，commit
+- [x] 卡片縮圖與進度、放大、影片開 Drive、重試；設定頁連接；備份匯出匯入
+- [x] 模擬 Drive 走完整流程，commit

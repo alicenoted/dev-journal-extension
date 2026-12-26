@@ -29,7 +29,10 @@
 
 <section class="journal">
   <div class="sec-title">快速記心得<span class="now"></span></div>
-  <textarea id="content" rows="4" placeholder="剛剛的感想、踩到的坑、想到的點子…&#10;⌘+Enter 儲存"></textarea>
+  <textarea id="content" rows="4" placeholder="剛剛的感想、踩到的坑、想到的點子…&#10;貼上或拖曳圖片、影片，⌘+Enter 儲存"></textarea>
+  <div class="atts" hidden></div>
+  <div class="att-msg msg" role="alert" hidden></div>
+  <div class="att-hint" hidden>還沒連接 Google Drive，圖片和影片先存在這個瀏覽器。<a href="#" data-open="dashboard/dashboard.html#settings">去連接</a></div>
   <div class="fields">
     <input id="project" list="projects" placeholder="專案">
     <datalist id="projects"></datalist>
@@ -53,7 +56,14 @@
   <a href="#" data-open="dashboard/dashboard.html#reviews">所有頁面檢查</a>
 </footer>
 
+<div class="drop" hidden>
+  <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6V30M14 20L24 30L34 20M8 34V42H40V34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <b>放開就加入這則心得</b>
+  <span>圖片、影片都可以，一次多個也行</span>
+</div>
+
 <script src="../lib/shared.js"></script>
+<script src="../lib/media.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
