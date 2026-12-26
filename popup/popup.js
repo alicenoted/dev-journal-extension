@@ -125,6 +125,55 @@
     }
   });
 
+  // ---------- 順手記住「這個網址算哪個專案」 ----------
+  // 對照表的 key：github.io 用到 repo 那一層（同一個帳號底下有很多專案），其他用 host（含 port）
+  function siteKey(url) {
+    try {
+      const u = new URL(url);
+      if (u.hostname.endsWith('.github.io')) {
+        const seg = u.pathname.split('/').filter(Boolean)[0];
+        return seg ? `${u.host}/${seg}` : u.host;
+      }
+      return u.host;
+    } catch {
+      return '';
+    }
+  }
+  // 自己的開發／部署網址才預設打勾；看文件、看別人網站時記心得，不要誤把那個網站歸到專案
+  function isDevHost(url) {
+    try {
+      const h = new URL(url).hostname;
+      return (
+        h === 'localhost' ||
+        h === '127.0.0.1' ||
+        /\.(workers\.dev|pages\.dev|vercel\.app|netlify\.app|github\.io|web\.app|firebaseapp\.com|onrender\.com|fly\.dev|railway\.app)$/.test(h)
+      );
+    } catch {
+      return false;
+    }
+  }
+  let rememberTouched = false;
+  function updateRemember() {
+    const box = $('.remember');
+    const value = projectInput.value.trim();
+    const key = isWeb ? siteKey(tab.url) : '';
+    const show = !!key && $('#attach').checked && !!value && value !== project && value !== DN.OVERALL_PROJECT;
+    box.hidden = !show;
+    if (!show) return;
+    const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    box.querySelector('span').innerHTML = `以後 <code>${esc(key)}</code> 都算「${esc(value)}」`;
+    if (!rememberTouched) $('#remember').checked = isDevHost(tab.url);
+  }
+  async function rememberProject(value) {
+    const key = siteKey(tab.url);
+    const s = await store.getSettings();
+    const domainMap = s.domainMap.filter((m) => m.domain.replace(/\/$/, '') !== key);
+    domainMap.push({ domain: key, project: value });
+    await store.patchSettings({ domainMap });
+    project = value;
+    $('.project').textContent = value;
+  }
+
   // ---------- 快速記心得 ----------
   const content = $('#content');
   const projectInput = $('#project');
@@ -133,7 +182,11 @@
   typeSel.innerHTML = DN.JOURNAL_TYPES.map((t) => `<option>${t}</option>`).join('');
 
   let attachTouched = false;
-  $('#attach').addEventListener('change', () => (attachTouched = true));
+  $('#attach').addEventListener('change', () => {
+    attachTouched = true;
+    updateRemember();
+  });
+  $('#remember').addEventListener('change', () => (rememberTouched = true));
 
   const journal = await store.getJournal();
   const projects = [...new Set([DN.OVERALL_PROJECT, project, settings.lastProject, ...journal.map((e) => e.project)].filter(Boolean))];
@@ -162,6 +215,8 @@
       createdAt: (draft && draft.createdAt) || Date.now(),
     });
   [content, projectInput, typeSel, tagsInput, $('#star')].forEach((x) => x.addEventListener('input', saveDraft));
+  projectInput.addEventListener('input', updateRemember);
+  updateRemember();
   content.focus();
 
   async function save() {
@@ -169,12 +224,14 @@
     if (!text) return content.focus();
     const now = Date.now();
     const attach = $('#attach').checked && isWeb;
+    const projectName = projectInput.value.trim() || DN.OVERALL_PROJECT;
+    if (!$('.remember').hidden && $('#remember').checked) await rememberProject(projectName);
     await store.saveEntry({
       id: DN.uid(),
       createdAt: now,
       title: '',
       content: text,
-      project: projectInput.value.trim() || DN.OVERALL_PROJECT,
+      project: projectName,
       type: typeSel.value,
       tags: DN.parseTags(tagsInput.value),
       star: $('#star').checked,
@@ -185,6 +242,8 @@
     await store.patchSettings({ lastProject: projectInput.value.trim() });
     await store.remove('popupDraft');
     attachTouched = false;
+    rememberTouched = false;
+    updateRemember();
     content.value = '';
     tagsInput.value = '';
     $('#star').checked = false;
@@ -212,6 +271,8 @@
         // 還沒開始寫的時候，專案跟著目前分頁換；寫到一半就不動
         if (!content.value.trim() && project && projectInput.value === before) projectInput.value = project;
         if (isWeb && !$('#attach').checked && !attachTouched) $('#attach').checked = true;
+        rememberTouched = false;
+        updateRemember();
       }, 150);
     };
     chrome.tabs.onActivated.addListener(refresh);

@@ -28,7 +28,7 @@
    - Repository access：**Only select repositories** → 只勾 `dev-journal`
    - Permissions → Repository permissions → **Contents：Read and write**
 3. 在設定頁填入：帳號 `alicenoted`、Repo `dev-journal`、分支 `main`、貼上 token → **測試連線** → **儲存**。
-4. （選用）**網址 → 專案名稱**：例如 `photo-ai-demo.vercel.app` → `照片AI`、`alicenoted.github.io/tarot-app-advance` → `塔羅`，讓同一個專案在不同網址都歸到同一個名字。
+4. （選用）**網址 → 專案名稱**（也可以不來設定頁：快速記心得時把「專案」改掉，勾「以後…都算」就會自動記住）：例如 `photo-ai-demo.vercel.app` → `照片AI`、`alicenoted.github.io/tarot-app-advance` → `塔羅`，讓同一個專案在不同網址都歸到同一個名字。
 5. （選用）**顯示方式**：點圖示要打開「小視窗」或「側邊欄」。側邊欄固定在頁面右側，切換分頁會自動更新，可以邊看網頁邊記；需要允許「存取所有網站」權限。也可以在小視窗右上角按 ◨ 臨時改用側邊欄。
 6. （選用）**快照的外部資源** → 允許。這樣快照時連其他網域的 CSS、圖片也會存進去，離線打開比較不會跑版。
 
