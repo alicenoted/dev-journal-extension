@@ -138,9 +138,9 @@
     <details>
       <summary>怎麼建立用戶端 ID？</summary>
       <ol>
-        <li>打開 <a href="https://console.cloud.google.com/projectcreate" target="_blank">Google Cloud</a>，建立一個專案，名稱填「開發筆記」。</li>
+        <li>打開 <a href="https://console.cloud.google.com/projectcreate" target="_blank">Google Cloud</a>，建立一個專案，名稱填 <code>dev-notes</code>（不能用中文）。</li>
         <li>打開 <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank">Google Drive API</a>，確認上方選的是剛剛的專案，按「啟用」。</li>
-        <li>打開 <a href="https://console.cloud.google.com/auth/overview" target="_blank">Google 驗證平台</a>，按「開始」：應用程式名稱填「開發筆記」，目標對象選「外部」，信箱填自己的。</li>
+        <li>打開 <a href="https://console.cloud.google.com/auth/overview" target="_blank">Google 驗證平台</a>，按「開始」：應用程式名稱填 <code>Dev Notes</code>，目標對象選「外部」，信箱填自己的。</li>
         <li>到「目標對象」，把發布狀態改成「正式版」（按「發布應用程式」）。停在「測試」的話，授權 7 天就會過期。</li>
         <li>到「用戶端」→「建立用戶端」，類型選「<b>網頁應用程式</b>」，在「已授權的重新導向 URI」貼上這個網址：<br><code id="d-redirect"></code> <button class="btn small" id="d-copy">複製</button></li>
         <li>建立後複製「用戶端 ID」貼到上面，按「連接 Google Drive」。「用戶端密鑰」用不到，不要貼。</li>
