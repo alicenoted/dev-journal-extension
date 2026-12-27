@@ -183,9 +183,41 @@
     return `${DN.formatDate(ts)}T${DN.pad(d.getHours())}:${DN.pad(d.getMinutes())}`;
   };
 
+  // 編輯時的附件區：縮圖＋「加入圖片、影片」按鈕（也可以貼上、拖曳）
+  const ATT_EDIT_HTML = `
+    <div class="att-edit" hidden></div>
+    <div class="att-msg hint err" role="alert" hidden></div>
+    <div class="att-add"><button type="button" class="btn small">＋ 圖片、影片</button><span class="hint">也可以直接貼上或拖曳進來</span>
+      <input type="file" accept="image/*,video/*" multiple hidden></div>`;
+  function attachTo(root) {
+    const files = DNAttach.create({
+      root,
+      box: root.querySelector('.att-edit'),
+      msg: root.querySelector('.att-msg'),
+      onDrag: (on) => root.classList.toggle('dropping', on),
+    });
+    const input = root.querySelector('.att-add input');
+    root.querySelector('.att-add button').onclick = () => input.click();
+    input.onchange = () => {
+      files.addFiles(input.files);
+      input.value = '';
+    };
+    return files;
+  }
+  $('#j-atts').innerHTML = ATT_EDIT_HTML;
+  const editorFiles = attachTo($('.editor'));
+  // 檔案沒對準就放開時，Chrome 會離開這一頁去打開檔案，寫到一半的內容會不見
+  document.addEventListener('dragover', (ev) => DNAttach.hasFiles(ev) && ev.preventDefault());
+  document.addEventListener('drop', (ev) => {
+    if (!DNAttach.hasFiles(ev) || ev.defaultPrevented) return;
+    ev.preventDefault();
+    toast('請拖到左邊的「寫一則心得」，或先按某一則的「編輯」再拖進去');
+  });
+
   async function resetEditor(prefill = {}) {
     const s = await store.getSettings();
     editingId = null;
+    editorFiles.load([]);
     J.content.value = prefill.content || '';
     J.title.value = '';
     J.time.value = toLocalInput(prefill.createdAt || Date.now());
@@ -202,7 +234,10 @@
     J.content.dataset.pageTitle = prefill.pageTitle || '';
   }
 
-  function loadIntoEditor(e) {
+  // original：這則已經存好的附件（e 可能帶著還沒儲存的修改）
+  async function loadIntoEditor(e, original = e.attachments) {
+    await editorFiles.cancel();
+    editorFiles.load(e.attachments, original);
     editingId = e.id;
     J.content.value = e.content || '';
     J.title.value = e.title || '';
@@ -223,10 +258,12 @@
   }
 
   async function saveEditor() {
+    await editorFiles.ready();
+    const files = editorFiles.refs;
     const content = J.content.value.trim();
     const hasStar = ['challenge', 'action', 'result', 'learning'].some((k) => J[k].value.trim());
     const prev = journal.find((x) => x.id === editingId) || {};
-    if (!content && !J.title.value.trim() && !hasStar && !(prev.attachments || []).length) return J.content.focus();
+    if (!content && !J.title.value.trim() && !hasStar && !files.length) return J.content.focus();
     const t = J.time.value ? new Date(J.time.value).getTime() : Date.now();
     const entry = {
       ...prev,
@@ -245,15 +282,20 @@
       result: J.result.value.trim(),
       learning: J.learning.value.trim(),
       source: prev.source || 'dashboard',
+      ...(files.length || prev.attachments ? { attachments: files } : {}),
     };
     await store.saveEntry(entry);
+    await editorFiles.commit();
     await store.patchSettings({ lastProject: entry.project });
     toast(editingId ? '已更新' : '已儲存');
     await resetEditor();
   }
 
   $('#j-save').addEventListener('click', saveEditor);
-  $('#j-cancel').addEventListener('click', () => resetEditor());
+  $('#j-cancel').addEventListener('click', async () => {
+    await editorFiles.cancel();
+    resetEditor();
+  });
   $('.editor').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
@@ -311,13 +353,14 @@
     }
     inlineId = e.id;
     div.classList.add('inline-editing');
-    div.innerHTML = `
+    div.innerHTML = `<div class="ie">
       <div class="entry-head">
         <span>${DN.formatDateTime(e.createdAt).slice(11)}</span>
         <span class="hint">編輯中</span>
       </div>
       ${e.title ? `<input class="ie-title" placeholder="標題（選填）" value="${esc(e.title)}">` : ''}
       <textarea class="ie-content" placeholder="內容">${esc(e.content || '')}</textarea>
+      ${ATT_EDIT_HTML}
       <div class="ie-fields">
         <input class="ie-project" list="j-projects" placeholder="專案" value="${esc(e.project || DN.OVERALL_PROJECT)}">
         <select class="ie-type">${DN.JOURNAL_TYPES.map((t) => `<option${t === e.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
@@ -329,8 +372,11 @@
         <span class="grow"></span>
         <button class="btn small" data-a="cancel">取消 <kbd>Esc</kbd></button>
         <button class="btn small primary" data-a="save">儲存 <kbd>Ctrl/⌘+Enter</kbd></button>
-      </div>`;
+      </div></div>`;
     const q = (sel) => div.querySelector(sel);
+    // 編輯區每次都包一層新的，避免同一張卡片重複編輯時掛上兩份貼上、拖曳
+    const files = attachTo(div.firstElementChild);
+    files.load(e.attachments);
     const ta = q('.ie-content');
     const fit = () => {
       ta.style.height = 'auto';
@@ -349,20 +395,24 @@
       type: q('.ie-type').value,
       tags: DN.parseTags(q('.ie-tags').value),
       star: q('.ie-star').checked,
+      attachments: files.refs.length || e.attachments ? files.refs : undefined,
     });
     const snapshot = JSON.stringify(read());
     inlineDirty = () => JSON.stringify(read()) !== snapshot;
 
-    const cancel = () => {
+    const cancel = async () => {
       if (inlineDirty() && !confirm('放棄這次修改？')) return;
+      await files.cancel();
       closeInline();
     };
     const save = async () => {
+      await files.ready();
       const next = read();
       const hasStar = ['challenge', 'action', 'result', 'learning'].some((k) => (e[k] || '').trim());
-      if (!next.content && !next.title && !hasStar && !(e.attachments || []).length) return ta.focus();
+      if (!next.content && !next.title && !hasStar && !files.refs.length) return ta.focus();
       if (inlineDirty()) {
         await store.saveEntry(next);
+        await files.commit();
         await store.patchSettings({ lastProject: next.project });
         toast('已更新');
       }
@@ -370,11 +420,12 @@
     };
     q('[data-a=save]').onclick = save;
     q('[data-a=cancel]').onclick = cancel;
-    q('[data-a=more]').onclick = () => {
+    q('[data-a=more]').onclick = async () => {
+      await files.ready();
       // 帶著目前改到一半的內容，到左邊完整的編輯框
       const cur = read();
       closeInline();
-      loadIntoEditor(cur);
+      loadIntoEditor(cur, e.attachments || []);
     };
     div.addEventListener('keydown', (ev) => {
       if (ev.isComposing || ev.keyCode === 229) return; // 中文輸入法選字中

@@ -197,85 +197,20 @@
   setInterval(tick, 15000);
 
   // ---------- 附件：貼上或拖曳圖片、影片 ----------
-  let attachments = []; // [{ id, kind }]，存進 entry.attachments
-  let adding = Promise.resolve(); // 還在讀檔、畫縮圖的
-  const attMsg = (t) => {
-    $('.att-msg').textContent = t;
-    $('.att-msg').hidden = !t;
-  };
-  async function renderAtts() {
-    const refs = attachments;
-    const info = await store.getAttachments(refs);
-    if (refs !== attachments) return; // 等待時又變了，讓新的那次畫
-    const box = $('.atts');
-    box.hidden = !refs.length;
+  const files = DNAttach.create({
+    root: document,
+    box: $('.atts'),
+    msg: $('.att-msg'),
+    onChange: async () => {
+      renderAttHint();
+      await saveDraft();
+    },
+    onDrag: (on) => ($('.drop').hidden = !on),
+  });
+  async function renderAttHint() {
     const { drive } = await store.getSettings();
-    $('.att-hint').hidden = !refs.length || !!drive.email;
-    box.replaceChildren(
-      ...refs.map((ref) => {
-        const a = info[ref.id] || {};
-        const div = document.createElement('div');
-        div.className = 'att ' + ref.kind;
-        const pic = document.createElement('div');
-        pic.className = 'pic';
-        pic.title = a.name || '';
-        if (a.thumb) pic.style.backgroundImage = `url("${a.thumb}")`;
-        else if (ref.kind === 'image') pic.textContent = (a.name || '圖片').slice(-14);
-        const x = document.createElement('button');
-        x.type = 'button';
-        x.textContent = '✕';
-        x.setAttribute('aria-label', '移除 ' + (a.name || '附件'));
-        x.onclick = async () => {
-          attachments = attachments.filter((r) => r.id !== ref.id);
-          renderAtts();
-          await saveDraft();
-          await DNMedia.discard(ref.id);
-        };
-        div.append(pic, x);
-        return div;
-      })
-    );
+    $('.att-hint').hidden = !files.refs.length || !!drive.email;
   }
-  function addFiles(files) {
-    const list = [...files]; // 事件結束後 FileList 會被清空，先複製
-    attMsg('');
-    adding = adding.then(async () => {
-      for (const f of list) {
-        try {
-          attachments = [...attachments, await DNMedia.add(f)];
-          await saveDraft();
-          await renderAtts();
-        } catch (e) {
-          attMsg(e.name === 'QuotaExceededError' ? '瀏覽器空間不足，放不下這個檔案' : e.message || '加入失敗');
-        }
-      }
-    });
-    return adding;
-  }
-  document.addEventListener('paste', (e) => {
-    const { files, types } = e.clipboardData;
-    if (!files.length) return;
-    // Word、Excel 複製文字時也會附一張圖，這時候要的是文字
-    if (types.includes('text/plain') && types.includes('text/html')) return;
-    e.preventDefault();
-    addFiles(files);
-  });
-  const dropBox = $('.drop');
-  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-  document.addEventListener('dragover', (e) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    dropBox.hidden = false;
-  });
-  document.addEventListener('dragleave', (e) => {
-    if (!e.relatedTarget) dropBox.hidden = true; // 真的離開面板才收起
-  });
-  document.addEventListener('drop', (e) => {
-    dropBox.hidden = true;
-    if (!hasFiles(e)) return;
-    e.preventDefault(); // 不然 Chrome 會直接打開那個檔案
-    addFiles(e.dataTransfer.files);
-  });
 
   // 小視窗關掉也不會遺失正在寫的內容
   const draft = await store.get('popupDraft', null);
@@ -285,8 +220,8 @@
     typeSel.value = draft.type || DN.JOURNAL_TYPES[0];
     tagsInput.value = draft.tags || '';
     $('#star').checked = !!draft.star;
-    attachments = draft.attachments || [];
-    renderAtts();
+    files.load(draft.attachments || [], []); // 草稿還沒存成心得，移除就直接刪
+    renderAttHint();
   }
   const saveDraft = () =>
     store.set('popupDraft', {
@@ -295,7 +230,7 @@
       type: typeSel.value,
       tags: tagsInput.value,
       star: $('#star').checked,
-      attachments,
+      attachments: files.refs,
       createdAt: (draft && draft.createdAt) || Date.now(),
     });
   [content, projectInput, typeSel, tagsInput, $('#star')].forEach((x) => x.addEventListener('input', saveDraft));
@@ -304,11 +239,11 @@
   content.focus();
 
   async function save() {
-    await adding; // 剛拖進來的檔案還在處理，等它一起存
+    await files.ready(); // 剛拖進來的檔案還在處理，等它一起存
     const text = content.value.trim();
-    if (!text && !attachments.length) return content.focus();
-    const files = attachments;
-    attachments = []; // 先清空，避免連按兩下存成兩則
+    const refs = files.refs;
+    if (!text && !refs.length) return content.focus();
+    files.load([]); // 先清空，避免連按兩下存成兩則
     const now = Date.now();
     const attach = $('#attach').checked && isWeb;
     const projectName = projectInput.value.trim() || DN.OVERALL_PROJECT;
@@ -322,7 +257,7 @@
       type: typeSel.value,
       tags: DN.parseTags(tagsInput.value),
       star: $('#star').checked,
-      ...(files.length ? { attachments: files } : {}),
+      ...(refs.length ? { attachments: refs } : {}),
       url: attach ? tab.url : '',
       pageTitle: attach ? tab.title : '',
       source: 'popup',
@@ -333,8 +268,7 @@
     rememberTouched = false;
     updateRemember();
     content.value = '';
-    attMsg('');
-    renderAtts();
+    renderAttHint();
     tagsInput.value = '';
     $('#star').checked = false;
     $('.saved').hidden = false;
@@ -365,7 +299,7 @@
         const before = project;
         await renderPage();
         // 還沒開始寫的時候，專案跟著目前分頁換；寫到一半就不動
-        if (!content.value.trim() && !attachments.length && project && projectInput.value === before) projectInput.value = project;
+        if (!content.value.trim() && !files.refs.length && project && projectInput.value === before) projectInput.value = project;
         if (isWeb && !$('#attach').checked && !attachTouched) $('#attach').checked = true;
         rememberTouched = false;
         updateRemember();

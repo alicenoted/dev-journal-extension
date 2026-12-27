@@ -166,3 +166,16 @@ body.linking #j-list .entry:not(.link-src)::after { content: '連到這則'; pos
 .rel-chip button:hover { color: #dc2626; }
 .link-banner { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: #18181b; color: #fff; padding: 7px 8px 7px 14px; border-radius: 10px; font-size: 13px; z-index: 50; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
 .link-banner button { border: 1px solid #52525b; background: transparent; color: #fff; border-radius: 7px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+
+/* 編輯時的附件區 */
+.entry.inline-editing .ie { display: flex; flex-direction: column; gap: 8px; }
+.editor.dropping, .ie.dropping { outline: 2px dashed #7c3aed; outline-offset: 4px; border-radius: 10px; }
+.editor.dropping textarea, .ie.dropping textarea { background: #f5f3ff; }
+.att-edit { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 6px 0 0; }
+.att-edit .att { position: relative; width: 104px; }
+.att-edit .att .pic { height: 72px; }
+.att-edit .att.video .pic::after { width: 28px; height: 28px; font-size: 11px; }
+.att-x { position: absolute; top: -7px; right: -7px; width: 24px; height: 24px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #18181b; color: #fff; font-size: 11px; line-height: 1; }
+.att-add { display: flex; align-items: center; gap: 8px; }
+.att-add .hint { margin: 0; }
+#j-atts { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
