@@ -1,0 +1,43 @@
+/* 共用配色：小視窗、側邊欄、管理頁。
+   檢視頁（viewer.css）會整份塞進獨立快照檔、標註工具（annotator.js）在別人的網頁裡，各自有一份同樣的變數，改色時要一起改。 */
+:root {
+  --fill: #a6cff2; /* 主色：主要按鈕、勾選 */
+  --fill-hover: #8fc1ec;
+  --on: #14181c; /* 主色上的文字 */
+  --link: #266dab; /* 連結、線條、選取狀態（主色太淺，直接當文字會看不清楚） */
+  --deep: #1b4c78;
+  --tint: #e1effb;
+  --soft: #f4f6f8;
+  --line: #dee2e5;
+  --edge: #858d95;
+  --btn-line: #a3aab1;
+  --off: #e6e9ec;
+  --ink: #1c2126;
+  --mut: #575e66;
+  --danger: #b42318;
+  --ok: #1e6b45;
+  --wait: #8a5200;
+  --font: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); background: #fff; font-family: var(--font); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: var(--link); }
+a:hover { color: var(--deep); }
+::placeholder { color: #62686f; opacity: 1; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--fill); cursor: pointer; }
+.i { width: 20px; height: 20px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.i.s { width: 18px; height: 18px; }
+.brand { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 700; }
+.brand .i { width: 26px; height: 26px; color: var(--link); stroke-width: 2.6; }
+.grow { flex: 1; }
+/* 亮點：整個當按鈕，勾選時星星填滿 */
+.star { display: inline-flex; align-items: center; gap: 6px; color: var(--mut); cursor: pointer; position: relative; }
+.star input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.star:has(input:checked) { color: var(--link); }
+.star:has(input:checked) .i { fill: currentColor; }
+.star:has(input:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }

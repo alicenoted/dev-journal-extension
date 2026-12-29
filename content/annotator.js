@@ -44,11 +44,12 @@
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
   };
   const svg = (name) =>
-    `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+    `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 
   root.innerHTML = `
 <style>
-  :host { all: initial; }
+  /* 配色跟 lib/theme.css 一致（這裡在別人的網頁裡，讀不到那份檔案） */
+  :host { all: initial; --fill: #a6cff2; --fill-hover: #8fc1ec; --on: #14181c; --link: #266dab; --tint: #e1effb; --soft: #f4f6f8; --line: #dee2e5; --ink: #1c2126; --mut: #575e66; --danger: #b42318; }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
   .layer { position: fixed; inset: 0; pointer-events: none; }
   .layer.drawing { pointer-events: auto; cursor: crosshair; }
@@ -59,71 +60,76 @@
   .shape.flash { animation: flash .9s ease 2; }
   @keyframes flash { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 35%, transparent); } }
   .badge { position: absolute; top: -13px; left: -13px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--c); color: #fff;
-    font: 700 13px/24px system-ui, sans-serif; text-align: center; pointer-events: auto; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+    font: 700 13px/24px system-ui, sans-serif; text-align: center; pointer-events: auto; cursor: pointer; box-shadow: 0 0 0 2px #fff, 0 1px 6px rgba(0,0,0,.35); }
   .badge .tip { display: none; position: absolute; left: 28px; top: 0; width: max-content; max-width: 280px; padding: 6px 9px; border-radius: 8px;
-    background: #18181b; color: #fafafa; font: 500 12.5px/1.45 system-ui, sans-serif; text-align: left; white-space: pre-wrap; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+    background: var(--ink); color: #fff; font: 500 13px/1.5 system-ui, sans-serif; text-align: left; white-space: pre-wrap; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
   .badge:hover .tip { display: block; }
   .shapes.hidden .shape { display: none; }
-  .draft { position: fixed; border: 2.5px dashed #7c3aed; background: rgba(124,58,237,.08); display: none; pointer-events: none; }
+  .draft { position: fixed; border: 2.5px dashed var(--link); background: rgba(166,207,242,.22); display: none; pointer-events: none; }
   .draft.ellipse { border-radius: 50%; }
-  .hover { position: fixed; border: 2px solid #7c3aed; background: rgba(124,58,237,.10); display: none; pointer-events: none; border-radius: 3px; }
-  .hover span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; background: #7c3aed; color: #fff; font: 600 11px/1 ui-monospace, monospace;
+  .hover { position: fixed; border: 2px solid var(--link); background: rgba(166,207,242,.26); display: none; pointer-events: none; border-radius: 3px; }
+  .hover span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; background: var(--link); color: #fff; font: 600 11px/1 ui-monospace, monospace;
     padding: 4px 6px; border-radius: 4px; white-space: nowrap; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
 
-  .tb { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; display: flex; align-items: center; gap: 4px; padding: 6px;
-    background: #18181b; color: #e4e4e7; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); pointer-events: auto; font-size: 13px; user-select: none; }
-  .tb.top { bottom: auto; top: 18px; }
-  .tb button { all: unset; display: inline-flex; align-items: center; gap: 5px; padding: 7px 9px; border-radius: 9px; cursor: pointer; color: #d4d4d8; font: 500 13px system-ui, sans-serif; white-space: nowrap; }
-  .tb button:hover { background: #27272a; color: #fff; }
-  .tb button.on { background: #7c3aed; color: #fff; }
-  .tb .sep { width: 1px; height: 22px; background: #3f3f46; margin: 0 3px; }
-  .tb .count { padding: 0 6px; color: #a1a1aa; font-size: 12.5px; white-space: nowrap; }
-  .tb .count b { color: #fff; }
-  .menu { position: absolute; right: 6px; bottom: calc(100% + 8px); background: #18181b; border-radius: 10px; padding: 5px; display: none; flex-direction: column; min-width: 190px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .tb { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; display: flex; align-items: center; gap: 2px; padding: 6px; max-width: calc(100vw - 16px);
+    background: #fff; color: var(--ink); border-radius: 14px; box-shadow: 0 10px 36px rgba(28,33,38,.24), 0 0 0 1px rgba(28,33,38,.08); pointer-events: auto; font-size: 14px; user-select: none; }
+  .tb.top { bottom: auto; top: 20px; }
+  .tb button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 40px; height: 44px; padding: 0 11px; border-radius: 9px; cursor: pointer; color: var(--ink); font-size: 14px; white-space: nowrap; }
+  .tb button:hover { background: var(--soft); }
+  .tb button.on { background: var(--tint); color: var(--link); font-weight: 500; }
+  .tb button:focus-visible, .pop button:focus-visible, .toast button:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+  .tb .sep { width: 1px; height: 24px; background: var(--line); margin: 0 6px; }
+  .tb .count { padding: 0 6px; color: var(--mut); font-size: 13px; white-space: nowrap; }
+  .tb .count b { color: var(--ink); }
+  .menu { position: absolute; right: 6px; bottom: calc(100% + 8px); background: #fff; border-radius: 12px; padding: 6px; display: none; flex-direction: column; min-width: 220px; box-shadow: 0 10px 36px rgba(28,33,38,.24), 0 0 0 1px rgba(28,33,38,.08); }
   .tb.top .menu { bottom: auto; top: calc(100% + 8px); }
   .menu.open { display: flex; }
   .menu button { justify-content: flex-start; }
-  .kbd { margin-left: auto; color: #71717a; font: 11px ui-monospace, monospace; }
+  /* 視窗窄的時候只留圖示，文字在滑鼠提示裡 */
+  @media (max-width: 960px) { .tb > button span { display: none; } }
+  @media (max-width: 560px) { .tb .count, .tb .sep { display: none; } .tb > button { min-width: 0; padding: 0 8px; } }
 
-  .pop { position: fixed; width: 340px; background: #fff; color: #18181b; border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.06);
-    pointer-events: auto; display: none; flex-direction: column; gap: 10px; padding: 12px; font-size: 13px; }
+  .pop { position: fixed; width: 372px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow-y: auto; background: #fff; color: var(--ink); border-radius: 12px; box-shadow: 0 16px 48px rgba(28,33,38,.24), 0 0 0 1px rgba(28,33,38,.06);
+    pointer-events: auto; display: none; flex-direction: column; padding: 8px 20px 16px; font-size: 14px; line-height: 1.5; }
   .pop.open { display: flex; }
-  .pop-head { display: flex; align-items: center; gap: 8px; }
-  .num { background: #7c3aed; color: #fff; border-radius: 10px; padding: 1px 8px; font-weight: 700; font-size: 12px; }
-  .target { flex: 1; color: #71717a; font: 11.5px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pop :where(button) { all: unset; cursor: pointer; }
-  .x { color: #a1a1aa; padding: 2px 6px; border-radius: 6px; }
-  .x:hover { background: #f4f4f5; color: #18181b; }
-  textarea, input.reply { width: 100%; border: 1px solid #d4d4d8; border-radius: 8px; padding: 8px 10px; font: 14px/1.5 system-ui, "PingFang TC", "Noto Sans TC", sans-serif; color: #18181b; background: #fff; outline: none; resize: vertical; }
-  textarea { min-height: 84px; }
-  textarea:focus, input.reply:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,.15); }
-  .row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-  .row > label { width: 34px; color: #71717a; font-size: 12px; }
-  .chip { padding: 3px 9px; border-radius: 999px; border: 1px solid #e4e4e7; font-size: 12.5px; color: #3f3f46; }
-  .chip:hover { border-color: #a1a1aa; }
-  .chip.on { background: #18181b; border-color: #18181b; color: #fff; }
-  .chip.p.on { background: var(--c); border-color: var(--c); }
-  .replies { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow: auto; }
-  .reply-item { background: #f4f4f5; border-radius: 8px; padding: 6px 8px; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; }
-  .reply-item time { display: block; color: #a1a1aa; font-size: 11px; }
-  .reply-row { display: flex; gap: 6px; }
-  .actions { display: flex; gap: 6px; align-items: center; }
+  .pop-head { display: flex; align-items: center; gap: 10px; }
+  .num { font-weight: 700; white-space: nowrap; }
+  .target { flex: 1; min-width: 0; color: var(--mut); font: 12px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pop :where(button) { all: unset; box-sizing: border-box; cursor: pointer; }
+  .x { width: 44px; height: 44px; margin-right: -12px; color: var(--mut); display: grid; place-items: center; }
+  .x:hover { color: var(--ink); }
+  textarea { width: 100%; height: 112px; min-height: 84px; flex: none; padding: 4px 0; border: 0; font-size: 16px; line-height: 1.7; color: var(--ink); background: none; outline: none; resize: vertical; }
+  ::placeholder { color: #62686f; opacity: 1; }
+  .row { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); color: var(--mut); font-size: 13px; }
+  .row > span { width: 44px; }
+  .row:focus-within { border-top-color: var(--link); }
+  select { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; outline: none; cursor: pointer; }
+  .pri { width: 52px; height: 46px; text-align: center; font-size: 14px; }
+  .pri:hover { color: var(--ink); }
+  .pri.on { color: var(--link); font-weight: 700; box-shadow: inset 0 -2px 0 var(--link); }
+  .replies { display: flex; flex-direction: column; gap: 8px; max-height: 150px; overflow: auto; flex: none; }
+  .replies:not(:empty) { padding: 10px 0; border-top: 1px solid var(--line); }
+  .reply-item { font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+  .reply-item time { display: block; color: var(--mut); font-size: 12px; }
+  .reply-row { display: flex; gap: 12px; border-top: 1px solid var(--line); }
+  .reply-row:focus-within { border-top-color: var(--link); }
+  input.reply { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; outline: none; }
+  .actions { display: flex; gap: 4px; align-items: center; border-top: 1px solid var(--line); padding-top: 14px; }
   .actions .grow { flex: 1; }
-  .btn { padding: 6px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; }
-  .btn.primary { background: #7c3aed; color: #fff; }
-  .btn.primary:hover { background: #6d28d9; }
-  .btn.ghost { color: #3f3f46; }
-  .btn.ghost:hover { background: #f4f4f5; }
-  .btn.danger { color: #dc2626; }
-  .btn.danger:hover { background: #fef2f2; }
-  .btn.small { padding: 6px 10px; background: #18181b; color: #fff; }
-  .hint { color: #a1a1aa; font-size: 11.5px; }
+  .btn { display: inline-flex; align-items: center; height: 44px; padding: 0 10px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
+  .btn.primary { padding: 0 20px; background: var(--fill); color: var(--on); font-weight: 500; font-size: 14px; }
+  .btn.primary:hover { background: var(--fill-hover); }
+  .btn.ghost:hover { background: var(--soft); }
+  .btn.danger { padding-left: 0; color: var(--danger); }
+  .btn.danger:hover { text-decoration: underline; }
+  .btn.small { padding: 0; color: var(--link); }
+  .hint { color: var(--mut); font-size: 12px; }
 
-  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 76px; background: #18181b; color: #fafafa; padding: 9px 14px; border-radius: 10px;
-    font: 500 13px system-ui, "PingFang TC", sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,.3); display: none; align-items: center; gap: 10px; pointer-events: auto; }
-  .tb.top ~ .toast { bottom: auto; top: 76px; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 88px; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px;
+    font-size: 14px; box-shadow: 0 8px 24px rgba(28,33,38,.3); display: none; align-items: center; gap: 12px; pointer-events: auto; }
+  .tb.top ~ .toast { bottom: auto; top: 88px; }
   .toast.show { display: flex; }
-  .toast button { all: unset; cursor: pointer; color: #c4b5fd; font-weight: 600; }
+  .toast button { all: unset; cursor: pointer; color: var(--fill); font-weight: 500; }
   .capturing .tb, .capturing .pop, .capturing .toast, .capturing .shapes, .capturing .hover, .capturing .draft { visibility: hidden !important; }
 </style>
 <div class="wrap">
@@ -133,17 +139,17 @@
     <div class="hover"><span></span></div>
   </div>
   <div class="tb">
-    <button data-tool="browse" title="操作頁面（V）：可以正常點擊、捲動網頁">${svg('browse')}</button>
-    <button data-tool="rect" title="框選（R）">${svg('rect')}框選</button>
-    <button data-tool="ellipse" title="圈選（O）">${svg('ellipse')}圈選</button>
-    <button data-tool="element" title="選取元素（E）：點一下就選定按鈕或區塊">${svg('element')}選元素</button>
+    <button data-tool="browse" title="操作頁面（V）：可以正常點擊、捲動網頁">${svg('browse')}<span>操作頁面</span></button>
+    <button data-tool="rect" title="框選（R）">${svg('rect')}<span>框選</span></button>
+    <button data-tool="ellipse" title="圈選（O）">${svg('ellipse')}<span>圈選</span></button>
+    <button data-tool="element" title="選取元素（E）：點一下就選定按鈕或區塊">${svg('element')}<span>選元素</span></button>
     <div class="sep"></div>
     <span class="count"></span>
-    <button data-act="toggle-shapes" title="隱藏／顯示標記（H）">${svg('eye')}</button>
-    <button data-act="copy" title="複製給 Claude 的修改清單">${svg('copy')}複製清單</button>
-    <button data-act="snapshot" title="把整頁與所有 note 存成快照">${svg('camera')}快照</button>
-    <button data-act="more" title="更多">${svg('more')}</button>
-    <button data-act="close" title="關閉標註工具（Esc）">${svg('close')}</button>
+    <button data-act="toggle-shapes" title="隱藏／顯示標記（H）" aria-label="隱藏／顯示標記">${svg('eye')}</button>
+    <button data-act="copy" title="複製給 Claude 的修改清單">${svg('copy')}<span>複製清單</span></button>
+    <button data-act="snapshot" title="把整頁與所有 note 存成快照">${svg('camera')}<span>快照</span></button>
+    <button data-act="more" title="更多" aria-label="更多">${svg('more')}</button>
+    <button data-act="close" title="關閉標註工具（Esc）" aria-label="關閉標註工具">${svg('close')}</button>
     <div class="menu">
       <button data-act="toggle-done">顯示已完成的 note</button>
       <button data-act="viewer">開啟快照檢視頁</button>
@@ -300,7 +306,7 @@
       d.className = `shape ${n.shape === 'ellipse' ? 'ellipse' : ''} ${n.status === 'done' ? 'done' : ''}`;
       d.style.setProperty('--c', n.status === 'done' ? '#8b8d98' : p.color);
       d.innerHTML = `<div class="badge">${n.n}<div class="tip">${esc(`[${p.label}][${n.category}]\n${n.text || '（未填寫）'}`)}${
-        n.replies && n.replies.length ? esc(`\n💬 ${n.replies.length} 則留言`) : ''
+        n.replies && n.replies.length ? esc(`\n${n.replies.length} 則留言`) : ''
       }</div></div>`;
       d.querySelector('.badge').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -365,6 +371,7 @@
   let drag = null;
   layer.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || tool === 'browse') return;
+    if (e.target.closest('.badge')) return; // 點編號是要編輯那一則，不是畫新的框
     e.preventDefault();
     if (editing) {
       if (pop.querySelector('textarea').value.trim()) return flashPop();
@@ -456,7 +463,7 @@
   function placePopover() {
     const r = currentEditRect();
     if (!r) return;
-    const W = 340, H = pop.offsetHeight || 300, M = 12;
+    const W = pop.offsetWidth || 372, H = pop.offsetHeight || 300, M = 12;
     const vw = window.innerWidth, vh = window.innerHeight;
     let x, y;
     if (r.x + r.w + M + W < vw) {
@@ -496,16 +503,16 @@
 
     pop.innerHTML = `
       <div class="pop-head">
-        <span class="num">#${num}</span>
+        <span class="num">標註 ${num}</span>
         <span class="target" title="${esc(target.selector || '')}">${esc(target.desc || '')} ${target.text ? '「' + esc(target.text.slice(0, 30)) + '」' : ''}</span>
-        <button class="x" data-a="cancel" title="取消（Esc）">✕</button>
+        <button class="x" data-a="cancel" title="取消（Esc）" aria-label="取消">${svg('close')}</button>
       </div>
       <textarea placeholder="要怎麼改？例如：按鈕顏色太淡，改成主色。第一行會當作標題。">${esc(isNew ? '' : note.text)}</textarea>
-      <div class="row"><label>分類</label>${DN.CATEGORIES.map(
-        (c) => `<button class="chip c ${c === cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`
-      ).join('')}</div>
-      <div class="row"><label>優先</label>${DN.PRIORITIES.map(
-        (p) => `<button class="chip p ${p.id === pri ? 'on' : ''}" style="--c:${p.color}" data-pri="${p.id}">${p.label}</button>`
+      <label class="row"><span>分類</span><select class="cat">${DN.CATEGORIES.map(
+        (c) => `<option${c === cat ? ' selected' : ''}>${esc(c)}</option>`
+      ).join('')}</select></label>
+      <div class="row" role="group" aria-label="優先度"><span>優先</span>${DN.PRIORITIES.map(
+        (p) => `<button class="pri ${p.id === pri ? 'on' : ''}" aria-pressed="${p.id === pri}" data-pri="${p.id}">${p.label}</button>`
       ).join('')}</div>
       ${
         isNew
@@ -516,7 +523,7 @@
              <div class="reply-row"><input class="reply" placeholder="補充想法或回覆…（Enter 送出）"><button class="btn small" data-a="reply">回覆</button></div>`
       }
       <div class="actions">
-        ${isNew ? '<span class="hint">Ctrl/⌘ + Enter 儲存</span>' : `<button class="btn danger" data-a="delete">刪除</button><button class="btn ghost" data-a="status">${note.status === 'done' ? '改回待處理' : '✓ 標記完成'}</button>`}
+        ${isNew ? '<span class="hint">Ctrl/⌘ + Enter 儲存</span>' : `<button class="btn danger" data-a="delete">刪除</button><button class="btn ghost" data-a="status">${note.status === 'done' ? '改回待處理' : '標記完成'}</button>`}
         <span class="grow"></span>
         <button class="btn ghost" data-a="cancel">取消</button>
         <button class="btn primary" data-a="save">儲存</button>
@@ -527,16 +534,12 @@
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
 
-    pop.querySelectorAll('.chip.c').forEach((b) =>
+    pop.querySelectorAll('.pri').forEach((b) =>
       b.addEventListener('click', () => {
-        pop.querySelectorAll('.chip.c').forEach((x) => x.classList.remove('on'));
-        b.classList.add('on');
-      })
-    );
-    pop.querySelectorAll('.chip.p').forEach((b) =>
-      b.addEventListener('click', () => {
-        pop.querySelectorAll('.chip.p').forEach((x) => x.classList.remove('on'));
-        b.classList.add('on');
+        pop.querySelectorAll('.pri').forEach((x) => {
+          x.classList.toggle('on', x === b);
+          x.setAttribute('aria-pressed', x === b);
+        });
       })
     );
     pop.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => onPopAction(b.dataset.a)));
@@ -559,8 +562,8 @@
   async function onPopAction(a) {
     if (!editing) return;
     const text = pop.querySelector('textarea').value.trim();
-    const category = (pop.querySelector('.chip.c.on') || {}).dataset?.cat || DN.CATEGORIES[0];
-    const priority = (pop.querySelector('.chip.p.on') || {}).dataset?.pri || 'mid';
+    const category = pop.querySelector('.cat').value;
+    const priority = (pop.querySelector('.pri.on') || {}).dataset?.pri || 'mid';
     if (a === 'cancel') return closeEditor();
     if (a === 'save') {
       if (editing.mode === 'new') await saveNew(editing.draft, { text, category, priority });

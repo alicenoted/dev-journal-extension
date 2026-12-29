@@ -3,6 +3,8 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+  const icon = (name) => `<svg class="i s" aria-hidden="true"><use href="../lib/icons.svg#${name}"/></svg>`;
+
   let toastTimer;
   function toast(msg) {
     const t = $('.toast');
@@ -56,7 +58,7 @@
       text = '已同步' + (st.lastSyncAt ? ' ' + DN.formatDateTime(st.lastSyncAt).slice(5) : '');
       cls = 'ok';
     }
-    el.textContent = '● ' + text;
+    el.textContent = text;
     el.className = 'sync ' + cls;
     el.title = st.lastError || '';
     const box = $('.sync-box');
@@ -187,7 +189,7 @@
   const ATT_EDIT_HTML = `
     <div class="att-edit" hidden></div>
     <div class="att-msg hint err" role="alert" hidden></div>
-    <div class="att-add"><button type="button" class="btn small">＋ 圖片、影片</button><span class="hint">也可以直接貼上或拖曳進來</span>
+    <div class="att-add"><button type="button" class="link">${icon('plus')}圖片、影片</button><span class="hint">也可以貼上或拖曳進來</span>
       <input type="file" accept="image/*,video/*" multiple hidden></div>`;
   function attachTo(root) {
     const files = DNAttach.create({
@@ -367,11 +369,11 @@
         <input class="ie-tags" placeholder="標籤（空白或逗號分隔）" value="${esc((e.tags || []).join(' '))}">
       </div>
       <div class="entry-foot">
-        <label class="inline"><input type="checkbox" class="ie-star"${e.star ? ' checked' : ''}> ⭐ 履歷亮點</label>
-        <button class="btn small ghost" data-a="more" title="標題、時間、相關網址、履歷素材">更多欄位…</button>
+        <label class="star"><input type="checkbox" class="ie-star"${e.star ? ' checked' : ''}>${icon('star')}履歷亮點</label>
+        <button class="link" data-a="more" title="標題、時間、相關網址、履歷素材">更多欄位…</button>
         <span class="grow"></span>
-        <button class="btn small" data-a="cancel">取消 <kbd>Esc</kbd></button>
-        <button class="btn small primary" data-a="save">儲存 <kbd>Ctrl/⌘+Enter</kbd></button>
+        <button class="btn small" data-a="cancel" title="Esc">取消</button>
+        <button class="btn small primary" data-a="save" title="Ctrl/⌘+Enter">儲存</button>
       </div></div>`;
     const q = (sel) => div.querySelector(sel);
     // 編輯區每次都包一層新的，避免同一張卡片重複編輯時掛上兩份貼上、拖曳
@@ -444,7 +446,9 @@
   let linkFrom = null; // 連線起點的心得 id
   const byId = (id) => journal.find((x) => x.id === id);
   const cardOf = (id) => document.querySelector(`#j-list .entry[data-id="${CSS.escape(id)}"]`);
-  const dotY = 22; // 連接點在卡片上的高度
+  // 連接點中心在卡片裡的位置，要跟 dashboard.css 的 .link-dot 一致
+  const dotX = 66;
+  const dotY = 26;
 
   function linkBanner(text) {
     let b = $('.link-banner');
@@ -483,7 +487,7 @@
     const a = byId(from);
     if (a && (a.related || []).includes(targetId)) return toast('這兩則已經連在一起了');
     await store.linkEntries(from, targetId);
-    toast('已連在一起 🔗');
+    toast('已連在一起');
   }
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && linkFrom) endLink();
@@ -538,7 +542,7 @@
         const on = hover && (hover === e.id || hover === rid);
         const sel = selLine === key;
         if (!showLines && !on && !sel) continue;
-        const x = card.offsetLeft;
+        const x = card.offsetLeft + dotX;
         const y1 = card.offsetTop + dotY;
         const y2 = other.offsetTop + dotY;
         const d = linkPath(x, y1, y2);
@@ -617,7 +621,7 @@
       if (!linkFrom) return;
       const box = $('#j-list');
       const card = cardOf(e.id);
-      const sx = card.offsetLeft;
+      const sx = card.offsetLeft + dotX;
       const sy = card.offsetTop + dotY;
       const start = { x: ev.clientX, y: ev.clientY };
       let moved = false;
@@ -653,6 +657,13 @@
     });
   }
 
+  // 今年的只寫月日，其他年份才加上年
+  function dayTitle(ts) {
+    const d = new Date(ts);
+    const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()} 年 `;
+    return `${year}${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  }
+
   function renderJournal() {
     if (inlineId) {
       // 有卡片正在編輯：先不重畫，關掉編輯時再一起更新
@@ -673,7 +684,7 @@
     for (const e of list) {
       const day = DN.formatDate(e.createdAt);
       if (day !== lastDay) {
-        box.insertAdjacentHTML('beforeend', `<div class="group-title">${day}</div>`);
+        box.insertAdjacentHTML('beforeend', `<h2 class="group-title">${dayTitle(e.createdAt)}</h2>`);
         lastDay = day;
       }
       const star = [
@@ -683,46 +694,47 @@
         ['學到的事', e.learning],
       ].filter(([, v]) => v);
       const dotCls = e.dirty ? 'wait' : e.syncedPath ? '' : 'local';
-      const dotTitle = e.dirty ? '待同步' : e.syncedPath ? '已同步：' + e.syncedPath : '只在瀏覽器';
+      const dotText = e.dirty ? '待同步' : e.syncedPath ? '已同步' : '只在瀏覽器';
       const rel = (e.related || []).map(byId).filter(Boolean);
       const div = document.createElement('div');
       div.className = 'entry' + (rel.length ? ' has-links' : '');
       div.dataset.id = e.id;
       div.innerHTML = `
-        <button class="link-dot" title="連接點：拖曳到另一則心得（或點一下再點那則），把相關的心得連在一起"></button>
-        <div class="entry-head">
-          <span>${DN.formatDateTime(e.createdAt).slice(11)}</span>
-          <span class="proj">${esc(e.project || DN.OVERALL_PROJECT)}</span>
-          <span class="type">${esc(e.type || '心得')}</span>
-          ${e.star ? '<span>⭐</span>' : ''}
-        </div>
+        <time>${DN.formatDateTime(e.createdAt).slice(11)}</time>
+        <button class="link-dot" aria-label="連接相關心得" title="連接點：拖曳到另一則心得（或點一下再點那則），把相關的心得連在一起"></button>
+        <button class="star-btn${e.star ? ' on' : ''}" data-a="star" aria-pressed="${!!e.star}" aria-label="履歷亮點" title="${e.star ? '取消亮點' : '設為履歷亮點'}">${icon('star')}</button>
         ${e.title ? `<h3>${esc(e.title)}</h3>` : ''}
         ${e.content ? `<div class="body">${esc(e.content)}</div>` : ''}
         ${e.attachments && e.attachments.length ? `<div class="atts">${attsHtml(e)}</div>` : ''}
         ${star.length ? `<div class="star-fields">${star.map(([k, v]) => `<div><b>${k}：</b>${esc(v)}</div>`).join('')}</div>` : ''}
-        ${e.tags && e.tags.length ? `<div class="tags">${e.tags.map((t) => `<span>#${esc(t)}</span>`).join('')}</div>` : ''}
+        <div class="entry-meta">
+          <span>${esc(e.project || DN.OVERALL_PROJECT)}</span>
+          <span>${esc(e.type || '心得')}</span>
+          ${(e.tags || []).map((t) => `<span>#${esc(t)}</span>`).join('')}
+        </div>
         ${
           rel.length
             ? `<div class="related">${rel
                 .map(
                   (r) =>
-                    `<span class="rel-chip" data-id="${esc(r.id)}"><a href="#" data-a="goto" title="跳到這則">🔗 ${esc(DN.entryTitle(r).slice(0, 28))}</a><button data-a="unlink" title="取消連結">×</button></span>`
+                    `<span class="rel-chip" data-id="${esc(r.id)}"><a href="#" data-a="goto" title="跳到這則">相關：${esc(DN.entryTitle(r).slice(0, 28))}</a><button data-a="unlink" title="取消連結" aria-label="取消連結">${icon('x')}</button></span>`
                 )
                 .join('')}</div>`
             : ''
         }
         <div class="entry-foot">
-          <span class="dot ${dotCls}" title="${esc(dotTitle)}"></span>
+          <span class="state" title="${esc(e.syncedPath || '')}"><span class="dot ${dotCls}"></span>${dotText}</span>
           ${e.url ? `<a href="${esc(e.url)}" target="_blank" title="${esc(e.url)}">${esc(e.pageTitle || e.url)}</a>` : ''}
           <span class="grow"></span>
-          <button class="btn small" data-a="expand">展開</button>
-          <button class="btn small" data-a="edit">編輯</button>
-          <button class="btn small danger" data-a="delete">刪除</button>
+          <button class="link quiet" data-a="expand">展開</button>
+          <button class="link quiet" data-a="edit">編輯</button>
+          <button class="link quiet danger" data-a="delete">刪除</button>
         </div>`;
       div.querySelector('[data-a=expand]').onclick = (ev) => {
         div.classList.toggle('expanded');
         ev.target.textContent = div.classList.contains('expanded') ? '收合' : '展開';
       };
+      div.querySelector('[data-a=star]').onclick = () => store.saveEntry({ ...byId(e.id), star: !e.star });
       bindLinkDot(div.querySelector('.link-dot'), e);
       // 選連線目標時，點整張卡片就好（不觸發卡片上的按鈕）
       div.addEventListener(
@@ -849,10 +861,10 @@
           }・${sync}</div>
           <div class="meta counts">待處理 <b>${open}</b>・已完成 ${r.notes.length - open}</div>
           <div class="actions">
-            ${r.snapshot ? '<button class="btn small" data-a="view">開啟檢視</button>' : ''}
-            <button class="btn small" data-a="copy">複製修改清單</button>
-            <button class="btn small" data-a="toggle">${r.status === 'open' ? '結束這次檢查' : '重新開啟'}</button>
-            <button class="btn small danger" data-a="delete">刪除</button>
+            ${r.snapshot ? '<button class="link" data-a="view">開啟檢視</button>' : ''}
+            <button class="link" data-a="copy">複製修改清單</button>
+            <button class="link quiet" data-a="toggle">${r.status === 'open' ? '結束這次檢查' : '重新開啟'}</button>
+            <button class="link quiet danger" data-a="delete">刪除</button>
           </div>
         </div>`;
       if (r.snapshot) {
@@ -933,7 +945,7 @@
     settingsMsg('測試中…');
     try {
       const info = await GH.client(g).testConnection();
-      settingsMsg(`✓ 連線成功：${info.fullName}（${info.private ? '私人' : '⚠️ 公開'} repo），記得按「儲存」`, 'ok');
+      settingsMsg(`✓ 連線成功：${info.fullName}（${info.private ? '私人' : '注意：公開'} repo），記得按「儲存」`, 'ok');
     } catch (e) {
       settingsMsg('✗ ' + e.message, 'err');
     }
@@ -959,7 +971,7 @@
     row.className = 'map-row';
     row.innerHTML = `<input class="d" placeholder="網址開頭，例如 photo-ai-demo.vercel.app 或 alicenoted.github.io/tarot-app" value="${esc(m.domain)}">
       <input class="p" placeholder="專案名稱" value="${esc(m.project)}">
-      <button class="btn small danger" title="刪除">✕</button>`;
+      <button class="icon" title="刪除" aria-label="刪除這筆">${icon('x')}</button>`;
     row.querySelector('button').onclick = () => row.remove();
     $('#s-map').appendChild(row);
   }
