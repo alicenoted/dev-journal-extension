@@ -2,59 +2,63 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="../lib/theme.css">
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
 <header>
-  <b>開發筆記</b>
+  <h1 class="brand"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#mark"/></svg>開發筆記</h1>
   <span class="sync" title="GitHub 同步狀態"></span>
-  <button class="icon" data-act="open-side" title="改在側邊欄打開（固定在頁面右側）">◨</button>
-  <button class="icon" data-open="dashboard/dashboard.html#settings" title="設定">⚙</button>
+  <button class="icon" data-act="open-side" title="改在側邊欄打開（固定在頁面右側）" aria-label="改在側邊欄打開"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#side"/></svg></button>
+  <button class="icon" data-open="dashboard/dashboard.html#settings" title="設定" aria-label="設定"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#settings"/></svg></button>
 </header>
 
 <div class="banner" hidden>
   還沒設定 GitHub，資料目前只存在這個瀏覽器。<a href="#" data-open="dashboard/dashboard.html#settings">去設定</a>
 </div>
 
-<section class="page">
-  <div class="sec-title">這一頁<span class="project"></span></div>
-  <div class="page-status"></div>
-  <div class="grid">
-    <button class="btn primary" data-act="annotate">✏️ 標註此頁<kbd>Alt+Shift+A</kbd></button>
-    <button class="btn" data-act="snapshot">📸 建立快照</button>
-    <button class="btn" data-act="copy">📋 複製修改清單</button>
-    <button class="btn" data-act="viewer">🗂 開啟檢視</button>
+<main class="journal">
+  <textarea id="content" aria-label="心得內容" placeholder="剛剛的感想、踩到的坑、想到的點子…&#10;貼上或拖曳圖片、影片，⌘+Enter 儲存"></textarea>
+  <div class="att-area">
+    <div class="atts" hidden></div>
+    <label class="att-pick" hidden><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#plus"/></svg>圖片、影片<input type="file" id="pick" accept="image/*,video/*" multiple></label>
   </div>
-</section>
-
-<section class="journal">
-  <div class="sec-title">快速記心得<span class="now"></span></div>
-  <textarea id="content" rows="4" placeholder="剛剛的感想、踩到的坑、想到的點子…&#10;貼上或拖曳圖片、影片，⌘+Enter 儲存"></textarea>
-  <div class="atts" hidden></div>
   <div class="att-msg msg" role="alert" hidden></div>
   <div class="att-hint" hidden>還沒連接 Google Drive，圖片和影片先存在這個瀏覽器。<a href="#" data-open="dashboard/dashboard.html#settings">去連接</a></div>
   <div class="fields">
-    <input id="project" list="projects" placeholder="專案">
+    <label class="field">專案<input id="project" list="projects"></label>
+    <label class="field">類型<select id="type"></select></label>
     <datalist id="projects"></datalist>
-    <select id="type"></select>
   </div>
-  <label class="remember" hidden title="記在設定頁的「網址 → 專案名稱」，之後可以在那裡修改或刪除">
+  <label class="remember" hidden title="記在設定頁的「網址對應專案」，之後可以在那裡修改或刪除">
     <input type="checkbox" id="remember"> <span></span>
   </label>
-  <input id="tags" placeholder="標籤（用空白或逗號分隔，例如 Next.js Claude）">
+  <label class="field">標籤<input id="tags" placeholder="用空白分隔，例如 Next.js Claude"></label>
   <div class="row">
-    <label><input type="checkbox" id="attach" checked> 附上目前網頁</label>
-    <label title="適合放進履歷的亮點"><input type="checkbox" id="star"> ⭐ 亮點</label>
-    <span class="grow"></span>
+    <label class="check"><input type="checkbox" id="attach" checked>附上網頁</label>
+    <label class="star" title="適合放進履歷的亮點"><input type="checkbox" id="star"><svg class="i s" aria-hidden="true"><use href="../lib/icons.svg#star"/></svg>亮點</label>
+    <span class="saved" role="status"></span>
     <button class="btn primary" id="save" title="⌘+Enter">儲存</button>
   </div>
-  <div class="saved" hidden>已記下 ✓</div>
-</section>
+</main>
 
-<footer>
-  <a href="#" data-open="dashboard/dashboard.html#journal">所有心得</a>
-  <a href="#" data-open="dashboard/dashboard.html#reviews">所有頁面檢查</a>
-</footer>
+<section class="page">
+  <div class="page-head">
+    <h2>這一頁</h2>
+    <div class="page-status"></div>
+  </div>
+  <ul class="page-notes" hidden></ul>
+  <div class="acts">
+    <button class="act main" data-act="annotate" title="標註此頁（Alt+Shift+A）"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#pen"/></svg><span>標註</span></button>
+    <button class="act" data-act="snapshot" title="建立快照"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#camera"/></svg><span>快照</span></button>
+    <button class="act" data-act="copy" title="複製給 Claude 的修改清單"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#copy"/></svg><span>複製清單</span></button>
+    <button class="act" data-act="viewer" title="開啟快照檢視頁"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#view"/></svg><span>檢視</span></button>
+  </div>
+  <nav>
+    <a href="#" data-open="dashboard/dashboard.html#journal">所有心得</a>
+    <a href="#" data-open="dashboard/dashboard.html#reviews">所有頁面檢查</a>
+  </nav>
+</section>
 
 <div class="drop" hidden>
   <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6V30M14 20L24 30L34 20M8 34V42H40V34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>

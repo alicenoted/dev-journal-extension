@@ -45,14 +45,14 @@
     const reviews = Object.values(await store.getReviews());
     const pending = journal.filter((e) => e.dirty).length + reviews.filter((r) => r.dirty || r.snapshotDirty).length;
     if (st.lastError && pending) {
-      s.textContent = '● 同步失敗';
+      s.textContent = '同步失敗';
       s.className = 'sync err';
       s.title = st.lastError;
     } else if (pending) {
-      s.textContent = `● ${pending} 項待同步`;
+      s.textContent = `${pending} 項待同步`;
       s.className = 'sync wait';
     } else {
-      s.textContent = '● 已同步';
+      s.textContent = '已同步';
       s.className = 'sync ok';
       s.title = st.lastSyncAt ? '上次同步 ' + DN.formatDateTime(st.lastSyncAt) : '';
     }
@@ -71,8 +71,7 @@
     project = isWeb ? DN.detectProject(tab.url, settings.domainMap) : '';
     review = isWeb ? await store.findOpenReview(DN.pageKey(tab.url)) : null;
 
-    $('.project').textContent = project;
-    const btns = document.querySelectorAll('.page .btn');
+    const btns = document.querySelectorAll('.acts button');
     btns.forEach((b) => (b.disabled = false));
     if (!isWeb) {
       // 側邊欄不是點圖示打開的，沒有「目前分頁」的臨時權限，要「存取所有網站」才讀得到網址
@@ -84,16 +83,53 @@
       btns.forEach((b) => (b.disabled = true));
     } else if (review) {
       const open = review.notes.filter((n) => n.status !== 'done').length;
-      ps.innerHTML = `進行中的檢查：<b>${open}</b> 則待處理、${review.notes.length - open} 則完成${
-        review.snapshot ? `<br>快照：${DN.formatDateTime(review.snapshot.takenAt)}` : '<br>尚未建立快照'
-      }`;
+      const done = review.notes.length - open;
+      ps.textContent = `${open} 則待處理${done ? `，${done} 則完成` : ''}・${review.snapshot ? '快照 ' + DN.formatDateTime(review.snapshot.takenAt).slice(5) : '還沒有快照'}`;
     } else {
-      ps.textContent = '這頁還沒有 note。按「標註此頁」開始圈選要調整的地方。';
+      ps.textContent = '還沒有標註';
     }
     if (!review || !review.notes.length) $('[data-act="copy"]').disabled = true;
     if (!review || !review.snapshot) $('[data-act="viewer"]').disabled = true;
     $('#attach').disabled = !isWeb;
     if (!isWeb) $('#attach').checked = false;
+    renderPageNotes();
+  }
+  // 側邊欄列出這一頁的標註，可以直接勾選完成；小視窗高度有限，只顯示數量
+  function renderPageNotes() {
+    const box = $('.page-notes');
+    const notes = (SIDE && review && review.notes) || [];
+    box.hidden = !notes.length;
+    box.replaceChildren(
+      ...notes.map((n) => {
+        const li = document.createElement('li');
+        const label = document.createElement('label');
+        const check = document.createElement('input');
+        const title = document.createElement('span');
+        const cat = document.createElement('span');
+        const done = n.status === 'done';
+        li.className = done ? 'done' : '';
+        check.type = 'checkbox';
+        check.checked = done;
+        title.className = 't';
+        title.textContent = `${n.n}. ${(n.text || '（未填寫）').split('\n')[0]}`;
+        cat.className = 'c';
+        cat.textContent = n.category;
+        const reviewId = review.id;
+        check.addEventListener('change', async () => {
+          await store.updateReview(reviewId, (r) => {
+            const x = r && r.notes.find((y) => y.id === n.id);
+            if (x) {
+              x.status = check.checked ? 'done' : 'open';
+              x.statusAt = Date.now();
+            }
+            return r;
+          });
+        });
+        label.append(check, title, cat);
+        li.append(label);
+        return li;
+      })
+    );
   }
   await renderPage();
 
@@ -115,9 +151,9 @@
     }
     if (act === 'copy') {
       await DN.copyText(DN.reviewToMarkdown(review, { forClaude: true }));
-      const label = b.innerHTML;
-      b.textContent = '✓ 已複製';
-      setTimeout(() => (SIDE ? (b.innerHTML = label) : window.close()), 1200);
+      const label = b.querySelector('span');
+      label.textContent = '已複製';
+      setTimeout(() => (SIDE ? (label.textContent = '複製清單') : window.close()), 1200);
     }
     if (act === 'viewer') {
       chrome.tabs.create({ url: chrome.runtime.getURL('viewer/viewer.html?id=' + review.id) });
@@ -171,7 +207,6 @@
     domainMap.push({ domain: key, project: value });
     await store.patchSettings({ domainMap });
     project = value;
-    $('.project').textContent = value;
   }
 
   // ---------- 快速記心得 ----------
@@ -192,10 +227,6 @@
   const projects = [...new Set([DN.OVERALL_PROJECT, project, settings.lastProject, ...journal.map((e) => e.project)].filter(Boolean))];
   $('#projects').innerHTML = projects.map((p) => `<option value="${p.replace(/"/g, '&quot;')}">`).join('');
 
-  const tick = () => ($('.now').textContent = DN.formatDateTime(Date.now()));
-  tick();
-  setInterval(tick, 15000);
-
   // ---------- 附件：貼上或拖曳圖片、影片 ----------
   const files = DNAttach.create({
     root: document,
@@ -203,10 +234,20 @@
     msg: $('.att-msg'),
     onChange: async () => {
       renderAttHint();
+      updateSave();
       await saveDraft();
     },
     onDrag: (on) => ($('.drop').hidden = !on),
   });
+  // 選檔案的視窗會讓小視窗關掉，所以按鈕只放在側邊欄
+  $('.att-pick').hidden = !SIDE;
+  $('#pick').addEventListener('change', (e) => {
+    files.addFiles(e.target.files);
+    e.target.value = '';
+  });
+  // 還沒寫東西時，儲存是灰的
+  const updateSave = () => ($('#save').disabled = !content.value.trim() && !files.refs.length);
+  content.addEventListener('input', updateSave);
   async function renderAttHint() {
     const { drive } = await store.getSettings();
     $('.att-hint').hidden = !files.refs.length || !!drive.email;
@@ -236,6 +277,7 @@
   [content, projectInput, typeSel, tagsInput, $('#star')].forEach((x) => x.addEventListener('input', saveDraft));
   projectInput.addEventListener('input', updateRemember);
   updateRemember();
+  updateSave();
   content.focus();
 
   async function save() {
@@ -271,8 +313,9 @@
     renderAttHint();
     tagsInput.value = '';
     $('#star').checked = false;
-    $('.saved').hidden = false;
-    setTimeout(() => ($('.saved').hidden = true), 1800);
+    updateSave();
+    $('.saved').textContent = '已記下';
+    setTimeout(() => ($('.saved').textContent = ''), 1800);
     content.focus();
   }
   $('#save').addEventListener('click', save);

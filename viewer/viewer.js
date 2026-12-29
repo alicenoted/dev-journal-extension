@@ -351,7 +351,7 @@
       const ta = c.querySelector('textarea');
       if (ta && ta.value) drafts[c.dataset.id] = ta.value;
     });
-    list.innerHTML = notes.length ? '' : '<p style="color:#71717a;text-align:center">沒有 note</p>';
+    list.innerHTML = notes.length ? '' : '<p class="none">沒有 note</p>';
     for (const n of notes) {
       const p = DN.priorityOf(n.priority);
       const color = n.status === 'done' ? '#8b8d98' : p.color;
@@ -362,10 +362,10 @@
         { class: `card ${n.status === 'done' ? 'done' : ''} ${hidden.has(n.id) ? 'off' : ''} ${n.id === activeId ? 'active' : ''}`, 'data-id': n.id },
         `<div class="card-head">
            <input type="checkbox" title="在畫面上顯示／隱藏" ${hidden.has(n.id) ? '' : 'checked'}>
-           <span class="num" style="background:${color}">#${n.n}</span>
+           <span class="num" style="background:${color}">${n.n}</span>
            <span class="tag">${p.label}</span><span class="tag">${esc(n.category)}</span>
            <span class="grow"></span>
-           <button class="stat ${n.status === 'done' ? 'done' : ''}">${n.status === 'done' ? '✓ 已完成' : '標記完成'}</button>
+           <button class="stat ${n.status === 'done' ? 'done' : ''}">${n.status === 'done' ? '已完成' : '標記完成'}</button>
          </div>
          <div class="text">${esc(n.text || '（未填寫）')}</div>
          ${t.text || t.selector ? `<div class="meta">${t.text ? '「' + esc(t.text.slice(0, 60)) + '」 ' : ''}${t.selector ? `<code>${esc(t.selector)}</code>` : ''}</div>` : ''}
