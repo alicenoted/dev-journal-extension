@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "開發筆記 Dev Notes",
   "short_name": "Dev Notes",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "在網頁上圈選要調整的地方並寫下修改 note；另外記錄開發心得，一鍵整理成分享文章或履歷素材。",
   "permissions": [
     "storage",

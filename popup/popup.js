@@ -191,9 +191,9 @@
   let rememberTouched = false;
   function updateRemember() {
     const box = $('.remember');
-    const value = projectInput.value.trim();
+    const [value, second] = projectPick.value;
     const key = isWeb ? siteKey(tab.url) : '';
-    const show = !!key && $('#attach').checked && !!value && value !== project && value !== DN.OVERALL_PROJECT;
+    const show = !!key && $('#attach').checked && !!value && !second && value !== project && value !== DN.OVERALL_PROJECT;
     box.hidden = !show;
     if (!show) return;
     const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -211,7 +211,6 @@
 
   // ---------- 快速記心得 ----------
   const content = $('#content');
-  const projectInput = $('#project');
   const typeSel = $('#type');
   const tagsInput = $('#tags');
   typeSel.innerHTML = DN.JOURNAL_TYPES.map((t) => `<option>${t}</option>`).join('');
@@ -224,8 +223,13 @@
   $('#remember').addEventListener('change', () => (rememberTouched = true));
 
   const journal = await store.getJournal();
-  const projects = [...new Set([DN.OVERALL_PROJECT, project, settings.lastProject, ...journal.map((e) => e.project)].filter(Boolean))];
-  $('#projects').innerHTML = projects.map((p) => `<option value="${p.replace(/"/g, '&quot;')}">`).join('');
+  const projectPick = DNProjects.create($('#project'), {
+    options: () => [DN.OVERALL_PROJECT, project, settings.lastProject, ...journal.flatMap(DN.projectsOf)],
+    onChange: () => {
+      saveDraft();
+      updateRemember();
+    },
+  });
 
   // ---------- 附件：貼上或拖曳圖片、影片 ----------
   const files = DNAttach.create({
@@ -255,7 +259,9 @@
 
   // 小視窗關掉也不會遺失正在寫的內容
   const draft = await store.get('popupDraft', null);
-  projectInput.value = (draft && draft.project) || project || settings.lastProject || DN.OVERALL_PROJECT;
+  // 舊版的草稿只有 project
+  const draftProjects = (draft && (draft.projects || (draft.project ? [draft.project] : null))) || [];
+  projectPick.value = draftProjects.length ? draftProjects : [project || settings.lastProject || DN.OVERALL_PROJECT];
   if (draft) {
     content.value = draft.content || '';
     typeSel.value = draft.type || DN.JOURNAL_TYPES[0];
@@ -267,15 +273,14 @@
   const saveDraft = () =>
     store.set('popupDraft', {
       content: content.value,
-      project: projectInput.value,
+      projects: projectPick.value,
       type: typeSel.value,
       tags: tagsInput.value,
       star: $('#star').checked,
       attachments: files.refs,
       createdAt: (draft && draft.createdAt) || Date.now(),
     });
-  [content, projectInput, typeSel, tagsInput, $('#star')].forEach((x) => x.addEventListener('input', saveDraft));
-  projectInput.addEventListener('input', updateRemember);
+  [content, typeSel, tagsInput, $('#star')].forEach((x) => x.addEventListener('input', saveDraft));
   updateRemember();
   updateSave();
   content.focus();
@@ -288,14 +293,15 @@
     files.load([]); // 先清空，避免連按兩下存成兩則
     const now = Date.now();
     const attach = $('#attach').checked && isWeb;
-    const projectName = projectInput.value.trim() || DN.OVERALL_PROJECT;
-    if (!$('.remember').hidden && $('#remember').checked) await rememberProject(projectName);
+    const { project: first, projects: shared } = DN.withProjects({}, projectPick.value);
+    if (!$('.remember').hidden && $('#remember').checked) await rememberProject(first);
     await store.saveEntry({
       id: DN.uid(),
       createdAt: now,
       title: '',
       content: text,
-      project: projectName,
+      project: first,
+      ...(shared ? { projects: shared } : {}),
       type: typeSel.value,
       tags: DN.parseTags(tagsInput.value),
       star: $('#star').checked,
@@ -304,7 +310,9 @@
       pageTitle: attach ? tab.title : '',
       source: 'popup',
     });
-    await store.patchSettings({ lastProject: projectInput.value.trim() });
+    await store.patchSettings({ lastProject: first });
+    // 共同心得只算這一則，下一則回到單一專案
+    projectPick.value = [shared && shared.includes(project) ? project : first];
     await store.remove('popupDraft');
     attachTouched = false;
     rememberTouched = false;
@@ -342,7 +350,7 @@
         const before = project;
         await renderPage();
         // 還沒開始寫的時候，專案跟著目前分頁換；寫到一半就不動
-        if (!content.value.trim() && !files.refs.length && project && projectInput.value === before) projectInput.value = project;
+        if (!content.value.trim() && !files.refs.length && project && projectPick.value.join('\n') === before) projectPick.value = [project];
         if (isWeb && !$('#attach').checked && !attachTouched) $('#attach').checked = true;
         rememberTouched = false;
         updateRemember();
