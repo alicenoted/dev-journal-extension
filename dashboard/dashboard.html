@@ -21,25 +21,30 @@
 
 <!-- ================= 開發心得 ================= -->
 <main id="tab-journal" class="tab" hidden>
-  <h1>開發心得</h1>
+  <div class="page-title">
+    <h1>開發心得</h1>
+    <details class="export">
+      <summary class="btn small">匯出</summary>
+      <div class="export-menu">
+        <p class="hint export-count"></p>
+        <button data-export="md">下載 Markdown</button>
+        <button data-export="resume">複製給 Claude，整理成履歷</button>
+        <button data-export="article">複製給 Claude，寫成文章</button>
+      </div>
+    </details>
+  </div>
   <section class="list-col">
     <div class="filters">
       <label class="search"><svg class="i s" aria-hidden="true"><use href="../lib/icons.svg#search"/></svg><input id="f-q" type="search" aria-label="搜尋心得" placeholder="搜尋"></label>
       <select id="f-type" aria-label="類型"></select>
       <select id="f-tag" aria-label="標籤"></select>
-      <label class="inline"><input type="checkbox" id="f-star">只看亮點</label>
-    </div>
-    <div class="export" title="匯出的是目前篩選出的心得">
-      <span class="stats"></span>
-      <span class="grow"></span>
-      <button class="link" data-export="md">下載 Markdown</button>
-      <span class="hint">複製給 Claude：</span>
-      <button class="link" data-export="resume">整理成履歷</button>
-      <button class="link" data-export="article">寫成文章</button>
+      <label class="star toggle"><input type="checkbox" id="f-star"><svg class="i s" aria-hidden="true"><use href="../lib/icons.svg#star"/></svg>只看亮點</label>
+      <span class="found" role="status"></span>
+      <button class="link" id="f-clear" hidden>清除篩選</button>
     </div>
     <div class="tab-bar">
       <div class="proj-tabs" role="group" aria-label="依專案篩選"></div>
-      <label class="inline" title="打開後，從心得左邊的圓點拉線，可以把相關的心得連在一起"><input type="checkbox" id="f-lines">顯示連線</label>
+      <label class="inline" title="滑到心得上，從左邊的圓點拉線，可以把相關的心得連在一起。關掉時只是不畫出連線"><input type="checkbox" id="f-lines">顯示連線</label>
     </div>
     <div id="j-list"></div>
     <button class="link" id="j-reset-cols" hidden>恢復預設欄位順序</button>
