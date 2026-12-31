@@ -80,15 +80,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     await toggleAnnotator(tab);
   }
   if (info.menuItemId === 'journal-from-selection') {
-    const settings = await DN.store.getSettings();
-    await DN.store.set('journalDraft', {
-      content: info.selectionText || '',
-      url: tab ? tab.url : '',
-      pageTitle: tab ? tab.title : '',
-      project: tab ? DN.detectProject(tab.url, settings.domainMap) : '',
-      createdAt: Date.now(),
-    });
-    chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html#journal') });
+    // 側邊欄必須在點擊當下打開，不能先 await；選取的文字由 popup.js 接手，加到正在寫的內容後面
+    const opened = chrome.sidePanel ? chrome.sidePanel.open({ windowId: tab.windowId }) : Promise.reject(new Error('沒有側邊欄'));
+    await DN.store.set('journalDraft', { content: info.selectionText || '' });
+    await opened.catch(() => chrome.tabs.create({ url: chrome.runtime.getURL('popup/popup.html?view=side') }));
   }
 });
 

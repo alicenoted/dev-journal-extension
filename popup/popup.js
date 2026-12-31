@@ -285,6 +285,28 @@
   updateSave();
   content.focus();
 
+  // 右鍵「把選取的文字記到開發心得」：加到正在寫的內容後面，不蓋掉
+  async function takeSelection() {
+    // 小視窗和側邊欄可能同時開著，用鎖確保只有一邊拿到
+    const picked = await navigator.locks.request('dn-selection', async () => {
+      const x = await store.get('journalDraft', null);
+      if (x) await store.remove('journalDraft');
+      return x;
+    });
+    if (!picked || !picked.content) return;
+    const before = content.value.trimEnd();
+    content.value = `${before ? before + '\n\n' : ''}> ${picked.content.replace(/\n/g, '\n> ')}\n\n`;
+    updateSave();
+    await saveDraft();
+    content.focus();
+    content.setSelectionRange(content.value.length, content.value.length);
+    content.scrollTop = content.scrollHeight;
+  }
+  chrome.storage.onChanged.addListener((ch) => {
+    if (ch.journalDraft && ch.journalDraft.newValue) takeSelection();
+  });
+  takeSelection();
+
   async function save() {
     await files.ready(); // 剛拖進來的檔案還在處理，等它一起存
     const text = content.value.trim();

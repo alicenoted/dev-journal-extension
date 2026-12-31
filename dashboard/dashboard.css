@@ -14,8 +14,7 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .sync-now { margin-left: -24px; }
 .sync-now:hover, .icon:hover { color: var(--ink); }
 
-.tab { display: grid; grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); gap: 40px 64px; padding: 36px clamp(16px, 3vw, 40px) 64px; max-width: 1360px; margin: 0 auto; align-items: start; }
-.tab.single { display: block; max-width: 1080px; }
+.tab { max-width: 1080px; margin: 0 auto; padding: 36px clamp(16px, 3vw, 40px) 64px; }
 .tab[hidden] { display: none; }
 
 /* 按鈕與欄位 */
@@ -40,25 +39,6 @@ kbd { font: 13px ui-monospace, monospace; color: var(--link); }
 code { font: 13px ui-monospace, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 .empty { color: var(--mut); padding: 48px 0; }
 
-/* ---------- 寫一則心得 ---------- */
-.editor { position: sticky; top: 72px; max-height: calc(100vh - 80px); overflow-y: auto; padding: 8px 6px 8px 0; margin-top: -8px; }
-.editor-title { font-size: 22px; }
-.editor.editing .editor-title { color: var(--link); }
-#j-content { display: block; height: 200px; min-height: 100px; padding: 14px 0; border: 0; background: none; resize: vertical; font-size: 17px; line-height: 1.75; }
-#j-content:focus-visible { outline: none; }
-.field { display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); font-size: 14px; }
-.field > span { flex: 0 0 48px; }
-.field-proj { align-items: flex-start; }
-.field-proj > span { line-height: 46px; color: var(--mut); }
-.field input, .field select { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; }
-.field select { margin-left: -4px; }
-.field:focus-within { border-top-color: var(--link); box-shadow: inset 0 1px 0 var(--link); }
-.field input:focus-visible, .field select:focus-visible { outline: none; }
-#j-star-fields { border-top: 1px solid var(--line); }
-#j-star-fields summary { line-height: 46px; font-size: 14px; color: var(--mut); cursor: pointer; }
-#j-star-fields label { display: block; padding-bottom: 12px; }
-#j-star-fields textarea { display: block; margin-top: 4px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--soft); resize: vertical; }
-.editor-foot { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
 .star { min-height: 44px; font-size: 14px; }
 
 /* ---------- 篩選與匯出 ---------- */
@@ -171,6 +151,10 @@ code { font: 13px ui-monospace, monospace; background: var(--soft); padding: 1px
 .ie textarea { padding: 8px 0; border: 0; border-bottom: 1px solid var(--btn-line); background: none; resize: vertical; line-height: 1.7; }
 .ie :is(input:not([type=checkbox]), select, textarea):focus-visible { outline: none; border-bottom-color: var(--link); box-shadow: 0 1px 0 var(--link); }
 .ie-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 20px; }
+.ie-more { border-bottom: 1px solid var(--btn-line); }
+.ie-more summary { width: fit-content; line-height: 44px; font-size: 14px; color: var(--mut); cursor: pointer; }
+.ie-more label { display: block; padding-bottom: 12px; }
+.ie .ie-more textarea { display: block; margin-top: 4px; padding: 8px 12px; border: 0; border-radius: 8px; background: #fff; }
 .ie .entry-foot { flex-wrap: wrap; margin-top: 4px; }
 
 /* 連接相關心得 */
@@ -258,7 +242,7 @@ body.linking #j-list .entry:not(.link-src):hover::after, #j-list .entry.link-tar
 .att-edit .att { position: relative; width: 98px; }
 .att-edit .att .pic { height: 68px; }
 .att-x { position: absolute; top: -10px; right: -10px; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; font-size: 11px; line-height: 1; }
-.editor.dropping, .ie.dropping { outline: 2px dashed var(--link); outline-offset: 2px; border-radius: 10px; background: var(--tint); }
+.ie.dropping { outline: 2px dashed var(--link); outline-offset: 2px; border-radius: 10px; background: var(--tint); }
 #att-view { max-width: 94vw; max-height: 94vh; padding: 0; border: 0; border-radius: 12px; overflow: hidden; }
 #att-view[open] { display: flex; flex-direction: column; }
 #att-view::backdrop { background: rgba(20,24,28,.86); }
@@ -267,10 +251,6 @@ body.linking #j-list .entry:not(.link-src):hover::after, #j-list .entry.link-tar
 .att-view-bar a { text-decoration: none; }
 .att-view-msg { flex: 1; font-size: 13px; color: var(--mut); }
 
-@media (max-width: 900px) {
-  .tab { grid-template-columns: minmax(0, 1fr); }
-  .editor { position: static; max-height: none; overflow: visible; padding-right: 0; }
-}
 @media (max-width: 720px) {
   .set { grid-template-columns: minmax(0, 1fr); }
   .review { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; }

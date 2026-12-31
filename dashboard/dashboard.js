@@ -81,7 +81,6 @@
   // 開發心得
   // =====================================================================
   let journal = await store.getJournal();
-  let editingId = null;
 
   // --- 附件（圖片、影片） ---
   let atts = await store.getAttachments(journal.flatMap((e) => e.attachments || []));
@@ -167,22 +166,6 @@
   // 選單裡的專案：心得用過的，加上「AI 開發整體」
   const allProjects = () => [...new Set([DN.OVERALL_PROJECT, ...journal.flatMap(DN.projectsOf)])];
 
-  const J = {
-    content: $('#j-content'),
-    title: $('#j-title'),
-    time: $('#j-time'),
-    projects: DNProjects.create($('#j-project'), { options: () => allProjects() }),
-    type: $('#j-type'),
-    tags: $('#j-tags'),
-    url: $('#j-url'),
-    star: $('#j-star'),
-    challenge: $('#j-challenge'),
-    action: $('#j-action'),
-    result: $('#j-result'),
-    learning: $('#j-learning'),
-  };
-  J.type.innerHTML = DN.JOURNAL_TYPES.map((t) => `<option>${esc(t)}</option>`).join('');
-
   const toLocalInput = (ts) => {
     const d = new Date(ts);
     return `${DN.formatDate(ts)}T${DN.pad(d.getHours())}:${DN.pad(d.getMinutes())}`;
@@ -209,102 +192,12 @@
     };
     return files;
   }
-  $('#j-atts').innerHTML = ATT_EDIT_HTML;
-  const editorFiles = attachTo($('.editor'));
   // 檔案沒對準就放開時，Chrome 會離開這一頁去打開檔案，寫到一半的內容會不見
   document.addEventListener('dragover', (ev) => DNAttach.hasFiles(ev) && ev.preventDefault());
   document.addEventListener('drop', (ev) => {
     if (!DNAttach.hasFiles(ev) || ev.defaultPrevented) return;
     ev.preventDefault();
-    toast('請拖到左邊的「寫一則心得」，或先按某一則的「編輯」再拖進去');
-  });
-
-  async function resetEditor(prefill = {}) {
-    const s = await store.getSettings();
-    editingId = null;
-    editorFiles.load([]);
-    J.content.value = prefill.content || '';
-    J.title.value = '';
-    J.time.value = toLocalInput(prefill.createdAt || Date.now());
-    J.projects.value = [prefill.project || s.lastProject || DN.OVERALL_PROJECT];
-    J.type.value = DN.JOURNAL_TYPES[0];
-    J.tags.value = '';
-    J.url.value = prefill.url || '';
-    J.star.checked = false;
-    for (const k of ['challenge', 'action', 'result', 'learning']) J[k].value = '';
-    $('#j-star-fields').open = false;
-    $('.editor-title').textContent = '寫一則心得';
-    $('.editor').classList.remove('editing');
-    $('#j-cancel').hidden = true;
-    J.content.dataset.pageTitle = prefill.pageTitle || '';
-  }
-
-  // original：這則已經存好的附件（e 可能帶著還沒儲存的修改）
-  async function loadIntoEditor(e, original = e.attachments) {
-    await editorFiles.cancel();
-    editorFiles.load(e.attachments, original);
-    editingId = e.id;
-    J.content.value = e.content || '';
-    J.title.value = e.title || '';
-    J.time.value = toLocalInput(e.createdAt);
-    J.projects.value = DN.projectsOf(e);
-    J.type.value = e.type || DN.JOURNAL_TYPES[0];
-    J.tags.value = (e.tags || []).join(' ');
-    J.url.value = e.url || '';
-    J.star.checked = !!e.star;
-    for (const k of ['challenge', 'action', 'result', 'learning']) J[k].value = e[k] || '';
-    $('#j-star-fields').open = !!(e.challenge || e.action || e.result || e.learning);
-    $('.editor-title').textContent = '編輯心得';
-    $('.editor').classList.add('editing');
-    $('#j-cancel').hidden = false;
-    J.content.dataset.pageTitle = e.pageTitle || '';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    J.content.focus();
-  }
-
-  async function saveEditor() {
-    await editorFiles.ready();
-    const files = editorFiles.refs;
-    const content = J.content.value.trim();
-    const hasStar = ['challenge', 'action', 'result', 'learning'].some((k) => J[k].value.trim());
-    const prev = journal.find((x) => x.id === editingId) || {};
-    if (!content && !J.title.value.trim() && !hasStar && !files.length) return J.content.focus();
-    const t = J.time.value ? new Date(J.time.value).getTime() : Date.now();
-    const entry = {
-      ...DN.withProjects(prev, J.projects.value),
-      id: editingId || DN.uid(),
-      createdAt: t,
-      title: J.title.value.trim(),
-      content,
-      type: J.type.value,
-      tags: DN.parseTags(J.tags.value),
-      url: J.url.value.trim(),
-      pageTitle: J.content.dataset.pageTitle || prev.pageTitle || '',
-      star: J.star.checked,
-      challenge: J.challenge.value.trim(),
-      action: J.action.value.trim(),
-      result: J.result.value.trim(),
-      learning: J.learning.value.trim(),
-      source: prev.source || 'dashboard',
-      ...(files.length || prev.attachments ? { attachments: files } : {}),
-    };
-    await store.saveEntry(entry);
-    await editorFiles.commit();
-    await store.patchSettings({ lastProject: entry.project });
-    toast(editingId ? '已更新' : '已儲存');
-    await resetEditor();
-  }
-
-  $('#j-save').addEventListener('click', saveEditor);
-  $('#j-cancel').addEventListener('click', async () => {
-    await editorFiles.cancel();
-    resetEditor();
-  });
-  $('.editor').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      saveEditor();
-    }
+    toast('先按某一則的「編輯」再拖進去；新的心得請拖到側邊欄');
   });
 
   // --- 篩選 ---
@@ -367,6 +260,12 @@
   }
 
   // --- 在列表卡片上直接編輯 ---
+  const STAR_FIELDS = [
+    ['challenge', '遇到的問題／情境'],
+    ['action', '我怎麼做的'],
+    ['result', '結果（盡量寫數字：省了多少時間、提升多少…）'],
+    ['learning', '學到的事'],
+  ];
   let inlineId = null; // 正在卡片上編輯的那則
   let inlineDirty = () => false;
   let journalStale = false;
@@ -383,7 +282,7 @@
       const other = document.querySelector(`.entry[data-id="${CSS.escape(inlineId)}"]`);
       if (inlineDirty()) {
         toast('先儲存或取消正在編輯的那則');
-        other && other.querySelector('textarea').focus();
+        other && other.querySelector('.ie-content').focus();
         return;
       }
       closeInline();
@@ -397,7 +296,7 @@
         <span>${DN.formatDateTime(e.createdAt).slice(11)}</span>
         <span class="hint">編輯中</span>
       </div>
-      ${e.title ? `<input class="ie-title" placeholder="標題（選填）" value="${esc(e.title)}">` : ''}
+      <input class="ie-title" aria-label="標題" placeholder="標題（不填會用第一行）" value="${esc(e.title || '')}">
       <textarea class="ie-content" placeholder="內容">${esc(e.content || '')}</textarea>
       ${ATT_EDIT_HTML}
       <div class="ie-fields">
@@ -405,9 +304,16 @@
         <select class="ie-type">${DN.JOURNAL_TYPES.map((t) => `<option${t === e.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
         <input class="ie-tags" placeholder="標籤（空白或逗號分隔）" value="${esc((e.tags || []).join(' '))}">
       </div>
+      <details class="ie-more"${STAR_FIELDS.some(([k]) => e[k]) ? ' open' : ''}>
+        <summary>更多欄位（時間、網址、履歷素材）</summary>
+        <div class="ie-fields">
+          <label>時間<input class="ie-time" type="datetime-local" value="${toLocalInput(e.createdAt)}"></label>
+          <label>網址<input class="ie-url" placeholder="https://…" value="${esc(e.url || '')}"></label>
+        </div>
+        ${STAR_FIELDS.map(([k, label]) => `<label>${label}<textarea data-star-field="${k}" rows="2">${esc(e[k] || '')}</textarea></label>`).join('')}
+      </details>
       <div class="entry-foot">
         <label class="star"><input type="checkbox" class="ie-star"${e.star ? ' checked' : ''}>${icon('star')}履歷亮點</label>
-        <button class="link" data-a="more" title="標題、時間、相關網址、履歷素材">更多欄位…</button>
         <span class="grow"></span>
         <button class="btn small" data-a="cancel" title="Esc">取消</button>
         <button class="btn small primary" data-a="save" title="Ctrl/⌘+Enter">儲存</button>
@@ -427,9 +333,15 @@
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
 
+    const time = q('.ie-time');
     const read = () => ({
       ...DN.withProjects(e, projects.value),
-      title: q('.ie-title') ? q('.ie-title').value.trim() : e.title || '',
+      title: q('.ie-title').value.trim(),
+      // 欄位只到分鐘，沒改就保留原本的秒數；清空也當成沒改
+      createdAt: time.value && time.value !== time.defaultValue ? new Date(time.value).getTime() : e.createdAt,
+      url: q('.ie-url').value.trim(),
+      pageTitle: q('.ie-url').value.trim() === (e.url || '') ? e.pageTitle || '' : '', // 換了網址，舊的網頁標題就不對了
+      ...Object.fromEntries([...div.querySelectorAll('[data-star-field]')].map((x) => [x.dataset.starField, x.value.trim()])),
       content: ta.value.trim(),
       type: q('.ie-type').value,
       tags: DN.parseTags(q('.ie-tags').value),
@@ -447,7 +359,7 @@
     const save = async () => {
       await files.ready();
       const next = read();
-      const hasStar = ['challenge', 'action', 'result', 'learning'].some((k) => (e[k] || '').trim());
+      const hasStar = STAR_FIELDS.some(([k]) => next[k]);
       if (!next.content && !next.title && !hasStar && !files.refs.length) return ta.focus();
       if (inlineDirty()) {
         await store.saveEntry(next);
@@ -459,13 +371,6 @@
     };
     q('[data-a=save]').onclick = save;
     q('[data-a=cancel]').onclick = cancel;
-    q('[data-a=more]').onclick = async () => {
-      await files.ready();
-      // 帶著目前改到一半的內容，到左邊完整的編輯框
-      const cur = read();
-      closeInline();
-      loadIntoEditor(cur, e.attachments || []);
-    };
     div.addEventListener('keydown', (ev) => {
       if (ev.isComposing || ev.keyCode === 229) return; // 中文輸入法選字中
       if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
@@ -837,7 +742,7 @@
     const box = $('#j-list');
     $('#j-reset-cols').hidden = !list.length || cols.join() === DEFAULT_COLS.join();
     if (!list.length) {
-      box.innerHTML = `<div class="empty">${journal.length ? '沒有符合的心得' : '還沒有心得。左邊寫第一則，或在任何網頁按 Alt+Shift+J 快速記錄。'}</div>`;
+      box.innerHTML = `<div class="empty">${journal.length ? '沒有符合的心得' : '還沒有心得。在任何網頁按 Alt+Shift+J，或點工具列的「開發筆記」圖示，記下第一則。'}</div>`;
       return;
     }
     box.innerHTML = '';
@@ -967,7 +872,6 @@
           ((e.attachments || []).length ? '，圖片和影片會移到 Drive 垃圾桶' : '');
         if (!confirm(`刪除這則心得？（GitHub 上的檔案也會一起刪除${extra}）`)) return;
         await store.deleteEntry(e.id);
-        if (editingId === e.id) resetEditor();
       };
       box.appendChild(div);
     }
@@ -997,18 +901,6 @@
       toast(ok ? `已複製 ${list.length} 則，貼到 Claude 就可以` : '複製失敗');
     })
   );
-
-  // 右鍵選單帶過來的草稿
-  const draft = await store.get('journalDraft', null);
-  if (draft) {
-    await store.remove('journalDraft');
-    await resetEditor({ ...draft, content: draft.content ? `> ${draft.content.replace(/\n/g, '\n> ')}\n\n` : '' });
-    location.hash = '#journal';
-    J.content.focus();
-    J.content.setSelectionRange(J.content.value.length, J.content.value.length);
-  } else {
-    await resetEditor();
-  }
 
   // =====================================================================
   // 頁面檢查
