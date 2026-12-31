@@ -21,31 +21,7 @@
 
 <!-- ================= 開發心得 ================= -->
 <main id="tab-journal" class="tab" hidden>
-  <section class="editor">
-    <h2 class="editor-title">寫一則心得</h2>
-    <textarea id="j-content" aria-label="心得內容" rows="7" placeholder="想到什麼就寫什麼：剛做完的感想、踩到的坑、Claude 給的好解法、未來想試的點子…"></textarea>
-    <div id="j-atts"></div>
-    <label class="field"><span>標題</span><input id="j-title" placeholder="不填會用第一行"></label>
-    <div class="field field-proj"><span>專案</span><div id="j-project"></div></div>
-    <label class="field"><span>類型</span><select id="j-type"></select></label>
-    <label class="field"><span>標籤</span><input id="j-tags" placeholder="用空白或逗號分隔"></label>
-    <label class="field"><span>時間</span><input id="j-time" type="datetime-local"></label>
-    <label class="field"><span>網址</span><input id="j-url" placeholder="https://…"></label>
-    <details id="j-star-fields">
-      <summary>履歷素材（選填）</summary>
-      <label>遇到的問題／情境<textarea id="j-challenge" rows="2"></textarea></label>
-      <label>我怎麼做的<textarea id="j-action" rows="2"></textarea></label>
-      <label>結果（盡量寫數字：省了多少時間、提升多少…）<textarea id="j-result" rows="2"></textarea></label>
-      <label>學到的事<textarea id="j-learning" rows="2"></textarea></label>
-    </details>
-    <div class="editor-foot">
-      <label class="star"><input type="checkbox" id="j-star"><svg class="i" aria-hidden="true"><use href="../lib/icons.svg#star"/></svg>履歷亮點</label>
-      <span class="grow"></span>
-      <button class="btn ghost" id="j-cancel" hidden>取消編輯</button>
-      <button class="btn primary" id="j-save" title="Ctrl/⌘+Enter">儲存</button>
-    </div>
-  </section>
-
+  <h1>開發心得</h1>
   <section class="list-col">
     <div class="filters">
       <label class="search"><svg class="i s" aria-hidden="true"><use href="../lib/icons.svg#search"/></svg><input id="f-q" type="search" aria-label="搜尋心得" placeholder="搜尋"></label>
@@ -71,7 +47,7 @@
 </main>
 
 <!-- ================= 頁面檢查 ================= -->
-<main id="tab-reviews" class="tab single" hidden>
+<main id="tab-reviews" class="tab" hidden>
   <h1>頁面檢查</h1>
   <div class="filters">
     <select id="r-status" aria-label="狀態">
@@ -87,7 +63,7 @@
 </main>
 
 <!-- ================= 設定 ================= -->
-<main id="tab-settings" class="tab single" hidden>
+<main id="tab-settings" class="tab" hidden>
   <h1>設定</h1>
   <section class="set">
     <div class="set-info">
