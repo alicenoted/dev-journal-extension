@@ -437,7 +437,7 @@
     if (ev.key === 'Escape' && linkFrom) endLink();
   });
 
-  // 「顯示連線」開關：關掉時，連線、連接點和左邊的空位都收起來
+  // 「顯示連線」開關：關掉時不畫連線、左邊不留空位；連接點滑過去才出現，還是可以拉線
   const linesToggle = $('#f-lines');
   let showLines = localStorage.getItem('dn.showLines') !== '0';
   linesToggle.checked = showLines;
@@ -737,8 +737,10 @@
     }
     fillFilterOptions();
     const list = DN.sortEntries(filtered(), sort);
-    const projects = new Set(journal.flatMap(DN.projectsOf)).size;
-    $('.stats').textContent = `顯示 ${list.length} / 共 ${journal.length} 則・${projects} 個專案`;
+    const filtering = !!(F.q.value.trim() || F.type.value || F.tag.value || F.star.checked);
+    $('.found').textContent = filtering ? `找到 ${list.length} 則` : '';
+    $('#f-clear').hidden = !filtering;
+    $('.export-count').textContent = `目前列出的 ${list.length} 則`;
     const box = $('#j-list');
     $('#j-reset-cols').hidden = !list.length || cols.join() === DEFAULT_COLS.join();
     if (!list.length) {
@@ -883,6 +885,23 @@
     queueDraw();
   }
   Object.values(F).forEach((x) => x.addEventListener('input', renderJournal));
+  $('#f-clear').addEventListener('click', () => {
+    F.q.value = F.type.value = F.tag.value = '';
+    F.star.checked = false;
+    renderJournal();
+    F.q.focus();
+  });
+
+  // 匯出選單：選了、點外面、按 Esc 都收起來
+  const exportBox = $('.export');
+  document.addEventListener('click', (ev) => {
+    if (!ev.target.closest('.export') || ev.target.closest('[data-export]')) exportBox.open = false;
+  });
+  exportBox.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || !exportBox.open) return;
+    exportBox.open = false;
+    exportBox.querySelector('summary').focus();
+  });
 
   document.querySelectorAll('[data-export]').forEach((b) =>
     b.addEventListener('click', async () => {

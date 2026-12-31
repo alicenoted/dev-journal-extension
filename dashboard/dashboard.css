@@ -42,17 +42,31 @@ code { font: 13px ui-monospace, monospace; background: var(--soft); padding: 1px
 .star { min-height: 44px; font-size: 14px; }
 
 /* ---------- 篩選與匯出 ---------- */
+.page-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.page-title h1 { margin: 0; }
 .list-col { min-width: 0; }
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding-bottom: 4px; border-bottom: 1px solid var(--ink); }
-.search { flex: 1 1 150px; display: flex; align-items: center; gap: 10px; }
-.filters .search input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.search, .filters select, .toggle { height: 36px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.search { flex: 0 1 300px; min-width: 180px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--soft); }
+.filters .search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font-size: 14px; }
+.search:focus-within { border-color: var(--link); background: #fff; }
 .search:focus-within .i { color: var(--link); }
 .search input:focus-visible { outline: none; }
-.filters:has(.search input:focus-visible) { border-bottom-color: var(--link); box-shadow: 0 1px 0 var(--link); }
-.filters select { width: auto; max-width: 160px; height: 44px; border: 0; background: none; font-size: 14px; }
-.export { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding: 6px 0; }
-.export .hint { margin-right: -10px; }
-.stats { font-size: 14px; color: var(--mut); }
+.filters select { width: auto; max-width: 200px; field-sizing: content; padding: 0 8px; background: #fff; }
+.toggle { padding: 0 12px; background: #fff; white-space: nowrap; }
+.toggle:has(:focus-visible) { border-radius: 8px; }
+:is(.filters select, .toggle):hover { border-color: var(--btn-line); }
+/* 有在篩選的那幾個變藍，一眼看得出來 */
+.filters select:has(option:checked:not([value=""], [value=open])), .toggle:has(:checked) { border-color: var(--link); background: var(--tint); color: var(--deep); }
+.found { margin-left: 8px; font-size: 14px; color: var(--mut); }
+.export { position: relative; }
+.export summary { list-style: none; }
+.export summary::-webkit-details-marker { display: none; }
+.export[open] summary { border-color: var(--ink); }
+.export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 7; min-width: 250px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(28,33,38,.14); }
+.export-menu .hint { padding: 6px 10px; font-size: 13px; }
+.export-menu button { display: block; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font-size: 14px; text-align: left; white-space: nowrap; }
+.export-menu button:is(:hover, :focus-visible) { background: var(--tint); }
 
 /* 專案分頁 */
 .tab-bar { display: flex; align-items: flex-end; gap: 16px; margin-top: 6px; border-bottom: 1px solid var(--line); }
@@ -64,14 +78,13 @@ code { font: 13px ui-monospace, monospace; background: var(--soft); padding: 1px
 .proj-tabs small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .proj-tabs [aria-pressed=true] { border-bottom-color: var(--link); color: var(--ink); font-weight: 700; }
 .proj-tabs [aria-pressed=true] small { font-weight: 400; color: var(--link); }
-.proj-tabs select { width: auto; max-width: 160px; height: 40px; border: 0; background: none; font-size: 14px; color: var(--mut); }
+.proj-tabs select { width: auto; max-width: 160px; field-sizing: content; height: 40px; border: 0; background: none; font-size: 14px; color: var(--mut); }
 
 /* ---------- 心得列表 ---------- */
 .list-col { container-type: inline-size; }
 /* --gut：左邊畫連線的空間；--cols：可以換順序的欄位寬度，由 dashboard.js 設定 */
 #j-list { --gut: 44px; position: relative; }
 #j-list.no-lines { --gut: 0px; }
-#j-list.no-lines .link-dot { display: none; }
 .list-head, .entry { display: grid; grid-template-columns: var(--cols) 36px 32px; gap: 0 14px; padding-left: var(--gut); }
 .list-head { border-bottom: 1px solid var(--line); }
 .list-head button { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; height: 30px; margin: 3px 0 3px -8px; padding: 0 4px 0 8px; border: 0; border-radius: 6px; background: none; color: var(--mut); font-size: 12px; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; transition: background .12s, color .12s; }
@@ -173,6 +186,9 @@ svg.links-temp path { stroke-width: 2.5; stroke-dasharray: 6 5; }
 .link-dot::before { content: ''; width: 10px; height: 10px; border: 1.6px solid var(--edge); border-radius: 50%; background: #fff; transition: transform .12s; }
 .entry.has-links .link-dot, .entry:hover .link-dot, .link-dot:focus-visible, body.linking .link-dot { opacity: 1; }
 @media (hover: none) { .link-dot { opacity: 1; } }
+/* 關掉「顯示連線」：平常看不到圓點，滑過去才從列表左邊外側冒出來，一樣可以拉線 */
+#j-list.no-lines .link-dot { left: -26px; width: 26px; }
+#j-list.no-lines .entry:not(:hover, .link-src, .link-target) .link-dot:not(:focus-visible) { opacity: 0; }
 .entry.has-links .link-dot::before { border-color: var(--link); background: var(--link); }
 .link-dot:hover::before, .entry.link-src .link-dot::before { border-color: var(--link); background: var(--fill); transform: scale(1.4); }
 .entry.link-src { background: var(--soft); }
