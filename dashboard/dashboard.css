@@ -1,4 +1,5 @@
 /* 配色在 lib/theme.css */
+html { scrollbar-gutter: stable; } /* 沒有捲軸時也留著它的寬度，內容變短時畫面才不會左右晃 */
 body { font-size: 15px; line-height: 1.6; }
 h1 { margin: 0 0 24px; font-size: 26px; font-weight: 700; }
 h2 { margin: 0; font-size: 17px; font-weight: 700; }
