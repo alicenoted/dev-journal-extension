@@ -26,8 +26,7 @@
     <textarea id="j-content" aria-label="心得內容" rows="7" placeholder="想到什麼就寫什麼：剛做完的感想、踩到的坑、Claude 給的好解法、未來想試的點子…"></textarea>
     <div id="j-atts"></div>
     <label class="field"><span>標題</span><input id="j-title" placeholder="不填會用第一行"></label>
-    <label class="field"><span>專案</span><input id="j-project" list="j-projects"></label>
-    <datalist id="j-projects"></datalist>
+    <div class="field field-proj"><span>專案</span><div id="j-project"></div></div>
     <label class="field"><span>類型</span><select id="j-type"></select></label>
     <label class="field"><span>標籤</span><input id="j-tags" placeholder="用空白或逗號分隔"></label>
     <label class="field"><span>時間</span><input id="j-time" type="datetime-local"></label>
@@ -50,11 +49,9 @@
   <section class="list-col">
     <div class="filters">
       <label class="search"><svg class="i s" aria-hidden="true"><use href="../lib/icons.svg#search"/></svg><input id="f-q" type="search" aria-label="搜尋心得" placeholder="搜尋"></label>
-      <select id="f-project" aria-label="專案"></select>
       <select id="f-type" aria-label="類型"></select>
       <select id="f-tag" aria-label="標籤"></select>
       <label class="inline"><input type="checkbox" id="f-star">只看亮點</label>
-      <label class="inline" title="關掉時，滑鼠移到心得上才畫出它的連線"><input type="checkbox" id="f-lines">顯示連線</label>
     </div>
     <div class="export" title="匯出的是目前篩選出的心得">
       <span class="stats"></span>
@@ -64,7 +61,12 @@
       <button class="link" data-export="resume">整理成履歷</button>
       <button class="link" data-export="article">寫成文章</button>
     </div>
+    <div class="tab-bar">
+      <div class="proj-tabs" role="group" aria-label="依專案篩選"></div>
+      <label class="inline" title="打開後，從心得左邊的圓點拉線，可以把相關的心得連在一起"><input type="checkbox" id="f-lines">顯示連線</label>
+    </div>
     <div id="j-list"></div>
+    <button class="link" id="j-reset-cols" hidden>恢復預設欄位順序</button>
   </section>
 </main>
 
@@ -241,6 +243,7 @@
 <script src="../lib/drive.js"></script>
 <script src="../lib/attach.js"></script>
 <script src="../lib/standalone.js"></script>
+<script src="../lib/projects.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

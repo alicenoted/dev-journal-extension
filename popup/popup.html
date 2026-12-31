@@ -25,15 +25,14 @@
   </div>
   <div class="att-msg msg" role="alert" hidden></div>
   <div class="att-hint" hidden>還沒連接 Google Drive，圖片和影片先存在這個瀏覽器。<a href="#" data-open="dashboard/dashboard.html#settings">去連接</a></div>
-  <div class="fields">
-    <label class="field">專案<input id="project" list="projects"></label>
-    <label class="field">類型<select id="type"></select></label>
-    <datalist id="projects"></datalist>
-  </div>
+  <div class="field field-proj"><span>專案</span><div id="project"></div></div>
   <label class="remember" hidden title="記在設定頁的「網址對應專案」，之後可以在那裡修改或刪除">
     <input type="checkbox" id="remember"> <span></span>
   </label>
-  <label class="field">標籤<input id="tags" placeholder="用空白分隔，例如 Next.js Claude"></label>
+  <div class="fields">
+    <label class="field">類型<select id="type"></select></label>
+    <label class="field">標籤<input id="tags" placeholder="用空白分隔" title="例如 Next.js Claude"></label>
+  </div>
   <div class="row">
     <label class="check"><input type="checkbox" id="attach" checked>附上網頁</label>
     <label class="star" title="適合放進履歷的亮點"><input type="checkbox" id="star"><svg class="i s" aria-hidden="true"><use href="../lib/icons.svg#star"/></svg>亮點</label>
@@ -69,6 +68,7 @@
 <script src="../lib/shared.js"></script>
 <script src="../lib/media.js"></script>
 <script src="../lib/attach.js"></script>
+<script src="../lib/projects.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

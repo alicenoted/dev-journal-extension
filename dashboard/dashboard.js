@@ -164,11 +164,14 @@
     }
   });
 
+  // 選單裡的專案：心得用過的，加上「AI 開發整體」
+  const allProjects = () => [...new Set([DN.OVERALL_PROJECT, ...journal.flatMap(DN.projectsOf)])];
+
   const J = {
     content: $('#j-content'),
     title: $('#j-title'),
     time: $('#j-time'),
-    project: $('#j-project'),
+    projects: DNProjects.create($('#j-project'), { options: () => allProjects() }),
     type: $('#j-type'),
     tags: $('#j-tags'),
     url: $('#j-url'),
@@ -223,7 +226,7 @@
     J.content.value = prefill.content || '';
     J.title.value = '';
     J.time.value = toLocalInput(prefill.createdAt || Date.now());
-    J.project.value = prefill.project || s.lastProject || DN.OVERALL_PROJECT;
+    J.projects.value = [prefill.project || s.lastProject || DN.OVERALL_PROJECT];
     J.type.value = DN.JOURNAL_TYPES[0];
     J.tags.value = '';
     J.url.value = prefill.url || '';
@@ -244,7 +247,7 @@
     J.content.value = e.content || '';
     J.title.value = e.title || '';
     J.time.value = toLocalInput(e.createdAt);
-    J.project.value = e.project || '';
+    J.projects.value = DN.projectsOf(e);
     J.type.value = e.type || DN.JOURNAL_TYPES[0];
     J.tags.value = (e.tags || []).join(' ');
     J.url.value = e.url || '';
@@ -268,12 +271,11 @@
     if (!content && !J.title.value.trim() && !hasStar && !files.length) return J.content.focus();
     const t = J.time.value ? new Date(J.time.value).getTime() : Date.now();
     const entry = {
-      ...prev,
+      ...DN.withProjects(prev, J.projects.value),
       id: editingId || DN.uid(),
       createdAt: t,
       title: J.title.value.trim(),
       content,
-      project: J.project.value.trim() || DN.OVERALL_PROJECT,
       type: J.type.value,
       tags: DN.parseTags(J.tags.value),
       url: J.url.value.trim(),
@@ -306,26 +308,61 @@
   });
 
   // --- 篩選 ---
-  const F = { q: $('#f-q'), project: $('#f-project'), type: $('#f-type'), tag: $('#f-tag'), star: $('#f-star') };
+  let onlyProject = ''; // 目前選的專案分頁，空的是全部
+  const F = { q: $('#f-q'), type: $('#f-type'), tag: $('#f-tag'), star: $('#f-star') };
   function fillFilterOptions() {
-    const keep = { project: F.project.value, type: F.type.value, tag: F.tag.value };
-    const projects = [...new Set(journal.map((e) => e.project).filter(Boolean))].sort();
+    const keep = { type: F.type.value, tag: F.tag.value };
     const tags = DN.tagStats(journal).map(([t]) => t);
-    F.project.innerHTML = `<option value="">全部專案</option>` + projects.map((p) => `<option>${esc(p)}</option>`).join('');
     F.type.innerHTML = `<option value="">全部類型</option>` + DN.JOURNAL_TYPES.map((t) => `<option>${esc(t)}</option>`).join('');
     F.tag.innerHTML = `<option value="">全部標籤</option>` + tags.map((t) => `<option>${esc(t)}</option>`).join('');
     for (const k of Object.keys(keep)) F[k].value = keep[k];
-    $('#j-projects').innerHTML = [...new Set([DN.OVERALL_PROJECT, ...projects])].map((p) => `<option value="${esc(p)}">`).join('');
+    renderProjectTabs();
   }
+
+  // 專案分頁：心得多的排前面，直接列 5 個，其他放「更多」
+  const MAX_TABS = 5;
+  function renderProjectTabs() {
+    const count = new Map();
+    for (const e of journal) for (const p of DN.projectsOf(e)) count.set(p, (count.get(p) || 0) + 1);
+    if (!count.has(onlyProject)) onlyProject = '';
+    const names = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b, 'zh-Hant'));
+    let shown = names.slice(0, MAX_TABS);
+    if (onlyProject && !shown.includes(onlyProject)) shown = [...shown.slice(0, MAX_TABS - 1), onlyProject];
+    const more = names.filter((n) => !shown.includes(n));
+    const tab = (value, label, n) =>
+      `<button data-project="${esc(value)}" aria-pressed="${value === onlyProject}"><span>${esc(label)}</span><small>${n}</small></button>`;
+    const box = $('.proj-tabs');
+    const hadFocus = box.contains(document.activeElement);
+    box.innerHTML =
+      tab('', '全部', journal.length) +
+      shown.map((n) => tab(n, n, count.get(n))).join('') +
+      (more.length
+        ? `<select aria-label="更多專案"><option value="">更多</option>${more.map((n) => `<option value="${esc(n)}">${esc(n)}（${count.get(n)}）</option>`).join('')}</select>`
+        : '');
+    if (hadFocus) box.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  }
+  function showProject(name) {
+    if (inlineId) return toast('先儲存或取消正在編輯的那則');
+    onlyProject = name;
+    renderJournal();
+  }
+  $('.proj-tabs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-project]');
+    if (b) showProject(b.dataset.project);
+  });
+  $('.proj-tabs').addEventListener('change', (ev) => {
+    showProject(ev.target.value);
+    if (inlineId) ev.target.value = '';
+  });
 
   function filtered() {
     const q = F.q.value.trim().toLowerCase();
     return journal
-      .filter((e) => !F.project.value || e.project === F.project.value)
+      .filter((e) => !onlyProject || DN.projectsOf(e).includes(onlyProject))
       .filter((e) => !F.type.value || e.type === F.type.value)
       .filter((e) => !F.tag.value || (e.tags || []).includes(F.tag.value))
       .filter((e) => !F.star.checked || e.star)
-      .filter((e) => !q || JSON.stringify([e.title, e.content, e.challenge, e.action, e.result, e.learning, e.tags, e.project]).toLowerCase().includes(q))
+      .filter((e) => !q || JSON.stringify([e.title, e.content, e.challenge, e.action, e.result, e.learning, e.tags, DN.projectsOf(e)]).toLowerCase().includes(q))
       .sort((a, b) => b.createdAt - a.createdAt);
   }
 
@@ -364,7 +401,7 @@
       <textarea class="ie-content" placeholder="內容">${esc(e.content || '')}</textarea>
       ${ATT_EDIT_HTML}
       <div class="ie-fields">
-        <input class="ie-project" list="j-projects" placeholder="專案" value="${esc(e.project || DN.OVERALL_PROJECT)}">
+        <div class="ie-project"></div>
         <select class="ie-type">${DN.JOURNAL_TYPES.map((t) => `<option${t === e.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
         <input class="ie-tags" placeholder="標籤（空白或逗號分隔）" value="${esc((e.tags || []).join(' '))}">
       </div>
@@ -379,6 +416,7 @@
     // 編輯區每次都包一層新的，避免同一張卡片重複編輯時掛上兩份貼上、拖曳
     const files = attachTo(div.firstElementChild);
     files.load(e.attachments);
+    const projects = DNProjects.create(q('.ie-project'), { value: DN.projectsOf(e), options: allProjects });
     const ta = q('.ie-content');
     const fit = () => {
       ta.style.height = 'auto';
@@ -390,10 +428,9 @@
     ta.setSelectionRange(ta.value.length, ta.value.length);
 
     const read = () => ({
-      ...e,
+      ...DN.withProjects(e, projects.value),
       title: q('.ie-title') ? q('.ie-title').value.trim() : e.title || '',
       content: ta.value.trim(),
-      project: q('.ie-project').value.trim() || DN.OVERALL_PROJECT,
       type: q('.ie-type').value,
       tags: DN.parseTags(q('.ie-tags').value),
       star: q('.ie-star').checked,
@@ -446,9 +483,11 @@
   let linkFrom = null; // 連線起點的心得 id
   const byId = (id) => journal.find((x) => x.id === id);
   const cardOf = (id) => document.querySelector(`#j-list .entry[data-id="${CSS.escape(id)}"]`);
-  // 連接點中心在卡片裡的位置，要跟 dashboard.css 的 .link-dot 一致
-  const dotX = 66;
-  const dotY = 26;
+  // 連接點中心在列表裡的位置
+  const dotPos = (card) => {
+    const dot = card.querySelector('.link-dot');
+    return dot && { x: card.offsetLeft + dot.offsetLeft + dot.offsetWidth / 2, y: card.offsetTop + dot.offsetTop + dot.offsetHeight / 2 };
+  };
 
   function linkBanner(text) {
     let b = $('.link-banner');
@@ -493,16 +532,19 @@
     if (ev.key === 'Escape' && linkFrom) endLink();
   });
 
-  // 「顯示連線」開關：打開＝一直顯示；關掉＝滑鼠移到心得上才畫出它的連線
+  // 「顯示連線」開關：關掉時，連線、連接點和左邊的空位都收起來
   const linesToggle = $('#f-lines');
   let showLines = localStorage.getItem('dn.showLines') !== '0';
   linesToggle.checked = showLines;
   linesToggle.addEventListener('change', () => {
     showLines = linesToggle.checked;
     localStorage.setItem('dn.showLines', showLines ? '1' : '0');
+    if (linkFrom) endLink();
     selLine = null;
+    $('#j-list').classList.toggle('no-lines', !showLines);
     queueDraw();
   });
+  $('#j-list').classList.toggle('no-lines', !showLines);
 
   // 點一下連線可以選取，再按 Delete 或旁邊的「刪除」拿掉
   let selLine = null; // 'a|b'
@@ -515,8 +557,9 @@
     toast('已刪除連線');
   }
 
+  const bend = (y1, y2) => Math.min(28, 9 + Math.abs(y2 - y1) / 9); // 距離越遠彎越多，但不超出左邊的空間
   function linkPath(x, y1, y2) {
-    const g = Math.min(24, 8 + Math.abs(y2 - y1) / 30); // 距離越遠彎越多，但不超出左邊的空間
+    const g = bend(y1, y2);
     return `M ${x} ${y1} C ${x - g} ${y1}, ${x - g} ${y2}, ${x} ${y2}`;
   }
   // 在列表左側畫出所有連線
@@ -530,8 +573,9 @@
     }
     svg.innerHTML = '';
     const hover = linkFrom || box.dataset.hover || '';
+    const dim = !!hover && ((byId(hover) || {}).related || []).length > 0; // 看某一則的連線時，其他的變淡
     let selMid = null;
-    for (const card of box.querySelectorAll('.entry[data-id]')) {
+    for (const card of showLines ? box.querySelectorAll('.entry[data-id]') : []) {
       const e = byId(card.dataset.id);
       if (!e) continue;
       for (const rid of e.related || []) {
@@ -541,16 +585,17 @@
         const key = e.id + '|' + rid;
         const on = hover && (hover === e.id || hover === rid);
         const sel = selLine === key;
-        if (!showLines && !on && !sel) continue;
-        const x = card.offsetLeft + dotX;
-        const y1 = card.offsetTop + dotY;
-        const y2 = other.offsetTop + dotY;
+        const p1 = dotPos(card);
+        const p2 = dotPos(other);
+        if (!p1 || !p2) continue; // 正在編輯的那則沒有連接點
+        const { x, y: y1 } = p1;
+        const y2 = p2.y;
         const d = linkPath(x, y1, y2);
         const path = document.createElementNS(SVG_NS, 'path');
         path.setAttribute('d', d);
         if (sel) path.classList.add('sel');
         else if (on) path.classList.add('hl');
-        svg.appendChild(path);
+        else if (dim) path.classList.add('dim');
         // 透明的粗線，比較好點到
         const hit = document.createElementNS(SVG_NS, 'path');
         hit.setAttribute('d', d);
@@ -559,8 +604,8 @@
           selLine = key;
           queueDraw();
         });
-        svg.appendChild(hit);
-        if (sel) selMid = { x: x - 0.75 * Math.min(24, 8 + Math.abs(y2 - y1) / 30), y: (y1 + y2) / 2 };
+        svg.append(hit, path); // 粗線在前面，滑過去時用 CSS 讓後面的線變粗
+        if (sel) selMid = { x: x - 0.75 * bend(y1, y2), y: (y1 + y2) / 2 };
       }
     }
     let del = box.querySelector('.link-del');
@@ -621,8 +666,7 @@
       if (!linkFrom) return;
       const box = $('#j-list');
       const card = cardOf(e.id);
-      const sx = card.offsetLeft + dotX;
-      const sy = card.offsetTop + dotY;
+      const { x: sx, y: sy } = dotPos(card);
       const start = { x: ev.clientX, y: ev.clientY };
       let moved = false;
       const temp = document.createElementNS(SVG_NS, 'svg');
@@ -644,8 +688,10 @@
       const up = (u) => {
         document.removeEventListener('pointermove', move);
         document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
         document.querySelectorAll('.entry.link-target').forEach((c) => c.classList.remove('link-target'));
         temp.remove();
+        if (u.type === 'pointercancel') return endLink();
         if (!moved) return; // 只是點一下：留在「選另一則」模式
         const over = document.elementFromPoint(u.clientX, u.clientY);
         const t = over && over.closest('#j-list .entry');
@@ -654,7 +700,112 @@
       };
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
     });
+    // 鍵盤：Enter 選起點，再到另一則的連接點按 Enter
+    dot.addEventListener('click', (ev) => {
+      if (ev.detail) return;
+      if (linkFrom === e.id) endLink();
+      else if (linkFrom) finishLink(e.id);
+      else startLink(e.id);
+    });
+  }
+
+  // --- 列表的欄位：拖曳換順序、點「專案」「類型」排序 ---
+  const COLS = {
+    time: { name: '時間', width: '48px' },
+    body: { name: '心得', width: 'minmax(0, 1fr)' },
+    projects: { name: '專案', width: '160px', sort: true },
+    type: { name: '類型', width: '100px', sort: true },
+  };
+  const DEFAULT_COLS = Object.keys(COLS);
+  let cols = DEFAULT_COLS;
+  try {
+    const saved = JSON.parse(localStorage.getItem('dn.cols'));
+    if (Array.isArray(saved) && [...saved].sort().join() === [...DEFAULT_COLS].sort().join()) cols = saved;
+  } catch {
+    /* 存壞了就用預設順序 */
+  }
+  let sort = null; // { col, dir }；不記住，下次打開回到時間順序
+  const focusHead = (col) => {
+    const h = $(`.list-head [data-col="${col}"]`);
+    if (h) h.focus({ preventScroll: true });
+  };
+  function setCols(next, focus) {
+    if (inlineId) return toast('先儲存或取消正在編輯的那則');
+    cols = next;
+    localStorage.setItem('dn.cols', JSON.stringify(cols));
+    renderJournal();
+    if (focus) focusHead(focus);
+  }
+  function sortBy(col) {
+    if (inlineId) return toast('先儲存或取消正在編輯的那則');
+    sort = !sort || sort.col !== col ? { col, dir: 1 } : sort.dir === 1 ? { col, dir: -1 } : null;
+    selLine = null;
+    renderJournal();
+    focusHead(col);
+  }
+  $('#j-reset-cols').addEventListener('click', () => setCols(DEFAULT_COLS));
+
+  function listHead() {
+    const head = document.createElement('div');
+    head.className = 'list-head';
+    head.innerHTML =
+      cols
+        .map((c) => {
+          const on = sort && sort.col === c;
+          const how = !COLS[c].sort ? '' : on ? (sort.dir === 1 ? '，已排序，再按一下反過來' : '，已反向排序，再按一下恢復時間順序') : '，按一下排序';
+          return `<button data-col="${c}" class="${on ? 'sorted' + (sort.dir < 0 ? ' down' : '') : ''}" aria-label="${COLS[c].name}${how}，左右鍵移動欄位"><span>${COLS[c].name}${COLS[c].sort ? icon('up') : ''}</span>${icon('grip')}</button>`;
+        })
+        .join('') + '<span></span><span></span>';
+    const heads = [...head.querySelectorAll('button')];
+    heads.forEach((h, i) => {
+      const col = h.dataset.col;
+      let dragged = false;
+      if (COLS[col].sort) h.addEventListener('click', (ev) => (!dragged || !ev.detail) && sortBy(col));
+      h.addEventListener('keydown', (ev) => {
+        const j = i + (ev.key === 'ArrowLeft' ? -1 : ev.key === 'ArrowRight' ? 1 : 0);
+        if (j === i || j < 0 || j >= cols.length) return;
+        ev.preventDefault();
+        const next = [...cols];
+        [next[i], next[j]] = [next[j], next[i]];
+        setCols(next, col);
+      });
+      h.addEventListener('pointerdown', (ev) => {
+        if (ev.button) return;
+        dragged = false;
+        let to = i;
+        const line = document.createElement('div');
+        line.className = 'drop-line';
+        h.setPointerCapture(ev.pointerId);
+        const move = (mv) => {
+          if (!dragged && Math.abs(mv.clientX - ev.clientX) < 5) return;
+          dragged = true;
+          h.classList.add('moving');
+          const rects = heads.map((x) => x.getBoundingClientRect());
+          to = rects.filter((r) => mv.clientX > r.left + r.width / 2).length;
+          if (to === i || to === i + 1) return line.remove(); // 放回原位
+          const x = to < rects.length ? rects[to].left - 1 : rects[to - 1].right + 7;
+          line.style.left = x - $('#j-list').getBoundingClientRect().left + 'px';
+          $('#j-list').appendChild(line);
+        };
+        const end = (u) => {
+          h.removeEventListener('pointermove', move);
+          h.removeEventListener('pointerup', end);
+          h.removeEventListener('pointercancel', end);
+          h.classList.remove('moving');
+          line.remove();
+          if (u.type === 'pointercancel' || !dragged || to === i || to === i + 1) return;
+          const next = cols.filter((c) => c !== col);
+          next.splice(to > i ? to - 1 : to, 0, col);
+          setCols(next, col);
+        };
+        h.addEventListener('pointermove', move);
+        h.addEventListener('pointerup', end);
+        h.addEventListener('pointercancel', end);
+      });
+    });
+    return head;
   }
 
   // 今年的只寫月日，其他年份才加上年
@@ -663,6 +814,15 @@
     const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()} 年 `;
     return `${year}${d.getMonth() + 1} 月 ${d.getDate()} 日`;
   }
+  // 依專案、類型排序時沒有日期分組，時間欄要帶日期
+  function rowTime(ts) {
+    const time = DN.formatDateTime(ts).slice(11);
+    if (!sort) return time;
+    const d = new Date(ts);
+    const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}/`;
+    return `${year}${d.getMonth() + 1}/${d.getDate()} ${time}`;
+  }
+  const openIds = new Set(); // 展開的心得，重畫後保持展開
 
   function renderJournal() {
     if (inlineId) {
@@ -671,19 +831,22 @@
       return;
     }
     fillFilterOptions();
-    const list = filtered();
-    const projects = new Set(journal.map((e) => e.project)).size;
+    const list = DN.sortEntries(filtered(), sort);
+    const projects = new Set(journal.flatMap(DN.projectsOf)).size;
     $('.stats').textContent = `顯示 ${list.length} / 共 ${journal.length} 則・${projects} 個專案`;
     const box = $('#j-list');
+    $('#j-reset-cols').hidden = !list.length || cols.join() === DEFAULT_COLS.join();
     if (!list.length) {
       box.innerHTML = `<div class="empty">${journal.length ? '沒有符合的心得' : '還沒有心得。左邊寫第一則，或在任何網頁按 Alt+Shift+J 快速記錄。'}</div>`;
       return;
     }
     box.innerHTML = '';
+    box.style.setProperty('--cols', cols.map((c) => (c === 'time' && sort ? '92px' : COLS[c].width)).join(' '));
+    box.appendChild(listHead());
     let lastDay = '';
     for (const e of list) {
       const day = DN.formatDate(e.createdAt);
-      if (day !== lastDay) {
+      if (!sort && day !== lastDay) {
         box.insertAdjacentHTML('beforeend', `<h2 class="group-title">${dayTitle(e.createdAt)}</h2>`);
         lastDay = day;
       }
@@ -697,21 +860,26 @@
       const dotText = e.dirty ? '待同步' : e.syncedPath ? '已同步' : '只在瀏覽器';
       const rel = (e.related || []).map(byId).filter(Boolean);
       const div = document.createElement('div');
-      div.className = 'entry' + (rel.length ? ' has-links' : '');
+      div.className = 'entry' + (rel.length ? ' has-links' : '') + (openIds.has(e.id) ? ' expanded' : '');
       div.dataset.id = e.id;
+      const pics = (e.attachments || []).length;
+      // 收合時只露出標題（沒有標題就是內文開頭），點一下展開
+      const cells = {
+        time: `<time>${rowTime(e.createdAt)}</time>`,
+        body: `<div class="sum${e.title ? ' titled' : ''}" role="button" tabindex="0" aria-expanded="${openIds.has(e.id)}"><div class="text">${esc(e.title || e.content || DN.entryTitle(e))}</div>${pics ? `<span class="pics" title="${pics} 個圖片、影片">${icon('image')}${pics > 1 ? pics : ''}</span>` : ''}</div>`,
+        projects: `<div class="tags">${DN.projectsOf(e).map((p) => `<button data-project="${esc(p)}" title="只看「${esc(p)}」">${esc(p)}</button>`).join('')}</div>`,
+        type: `<span class="type">${esc(e.type || '心得')}</span>`,
+      };
       div.innerHTML = `
-        <time>${DN.formatDateTime(e.createdAt).slice(11)}</time>
-        <button class="link-dot" aria-label="連接相關心得" title="連接點：拖曳到另一則心得（或點一下再點那則），把相關的心得連在一起"></button>
+        <button class="link-dot" aria-label="連接相關心得：${esc(DN.entryTitle(e).slice(0, 20))}" title="拖曳到另一則心得（或點一下再點那則），把相關的心得連在一起"></button>
+        ${cols.map((c) => cells[c]).join('')}
         <button class="star-btn${e.star ? ' on' : ''}" data-a="star" aria-pressed="${!!e.star}" aria-label="履歷亮點" title="${e.star ? '取消亮點' : '設為履歷亮點'}">${icon('star')}</button>
-        ${e.title ? `<h3>${esc(e.title)}</h3>` : ''}
-        ${e.content ? `<div class="body">${esc(e.content)}</div>` : ''}
+        <button class="link" data-a="edit">編輯</button>
+        <div class="detail">
+        ${e.title && e.content ? `<div class="body">${esc(e.content)}</div>` : ''}
         ${e.attachments && e.attachments.length ? `<div class="atts">${attsHtml(e)}</div>` : ''}
         ${star.length ? `<div class="star-fields">${star.map(([k, v]) => `<div><b>${k}：</b>${esc(v)}</div>`).join('')}</div>` : ''}
-        <div class="entry-meta">
-          <span>${esc(e.project || DN.OVERALL_PROJECT)}</span>
-          <span>${esc(e.type || '心得')}</span>
-          ${(e.tags || []).map((t) => `<span>#${esc(t)}</span>`).join('')}
-        </div>
+        ${(e.tags || []).length ? `<div class="entry-meta">${e.tags.map((t) => `<span>#${esc(t)}</span>`).join('')}</div>` : ''}
         ${
           rel.length
             ? `<div class="related">${rel
@@ -726,14 +894,29 @@
           <span class="state" title="${esc(e.syncedPath || '')}"><span class="dot ${dotCls}"></span>${dotText}</span>
           ${e.url ? `<a href="${esc(e.url)}" target="_blank" title="${esc(e.url)}">${esc(e.pageTitle || e.url)}</a>` : ''}
           <span class="grow"></span>
-          <button class="link quiet" data-a="expand">展開</button>
-          <button class="link quiet" data-a="edit">編輯</button>
           <button class="link quiet danger" data-a="delete">刪除</button>
+        </div>
         </div>`;
-      div.querySelector('[data-a=expand]').onclick = (ev) => {
-        div.classList.toggle('expanded');
-        ev.target.textContent = div.classList.contains('expanded') ? '收合' : '展開';
+      const sum = div.querySelector('.sum');
+      const toggle = () => {
+        const on = div.classList.toggle('expanded');
+        if (on) openIds.add(e.id);
+        else openIds.delete(e.id);
+        sum.setAttribute('aria-expanded', String(on));
+        queueDraw();
       };
+      sum.onclick = (ev) => {
+        // 選取文字、雙擊編輯時不要收合
+        if (ev.detail > 1 || !getSelection().isCollapsed) return;
+        toggle();
+      };
+      sum.onkeydown = (ev) => {
+        if (ev.target !== sum || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        ev.preventDefault();
+        if (linkFrom && linkFrom !== e.id) finishLink(e.id);
+        else toggle();
+      };
+      div.querySelectorAll('.tags [data-project]').forEach((b) => (b.onclick = () => showProject(b.dataset.project)));
       div.querySelector('[data-a=star]').onclick = () => store.saveEntry({ ...byId(e.id), star: !e.star });
       bindLinkDot(div.querySelector('.link-dot'), e);
       // 選連線目標時，點整張卡片就好（不觸發卡片上的按鈕）
@@ -759,7 +942,11 @@
         const rid = chip.dataset.id;
         chip.querySelector('[data-a=goto]').onclick = (ev) => {
           ev.preventDefault();
-          const t = cardOf(rid);
+          let t = cardOf(rid);
+          if (!t && onlyProject && !inlineId) {
+            showProject(''); // 在別的專案：切回全部再跳過去
+            t = cardOf(rid);
+          }
           if (!t) return toast('那則被目前的篩選條件藏起來了');
           t.scrollIntoView({ behavior: 'smooth', block: 'center' });
           t.classList.remove('flash');
@@ -773,8 +960,7 @@
       });
       div.querySelector('[data-a=edit]').onclick = () => openInline(div, e);
       // 雙擊內文也可以直接改
-      const body = div.querySelector('.body');
-      if (body) body.addEventListener('dblclick', () => openInline(div, e));
+      div.querySelectorAll('.sum, .body').forEach((x) => x.addEventListener('dblclick', () => openInline(div, e)));
       div.querySelector('[data-a=delete]').onclick = async () => {
         const extra =
           ((e.related || []).length ? '，和其他心得的連結也會取消' : '') +
@@ -787,7 +973,7 @@
     }
     if (linkFrom) {
       const c = cardOf(linkFrom);
-      if (c) c.classList.add('link-src');
+      if (c && showLines) c.classList.add('link-src');
       else endLink();
     }
     queueDraw();
